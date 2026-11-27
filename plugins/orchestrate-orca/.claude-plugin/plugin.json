@@ -1,0 +1,8 @@
+{
+  "name": "orchestrate-orca",
+  "description": "Orca-supervised spec implementation: a feature worktree holds the coordinator, every ticket gets a child worktree, a supervised worker and its own PR, merged after an objective gate and an independent evaluator.",
+  "version": "1.0.0",
+  "author": {
+    "name": "sodiqit"
+  }
+}

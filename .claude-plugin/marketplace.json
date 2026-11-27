@@ -33,6 +33,12 @@
       "source": "./plugins/devops",
       "description": "DevOps skills for containerization and deployment — Docker expertise for multi-stage builds, image optimization, security hardening, and Compose orchestration.",
       "version": "1.0.0"
+    },
+    {
+      "name": "orchestrate-orca",
+      "source": "./plugins/orchestrate-orca",
+      "description": "Orca-supervised spec implementation: a feature worktree holds the coordinator, every ticket gets a child worktree, a supervised worker and its own PR, merged after an objective gate and an independent evaluator.",
+      "version": "1.0.0"
     }
   ]
 }

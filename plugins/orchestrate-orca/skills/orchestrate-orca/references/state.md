@@ -1,0 +1,161 @@
+# Run directory and state
+
+`~/.orchestrate-orca/<repo>/<feature branch>/` — outside the repository, so no worktree hook, cleanup
+script or `.gitignore` ever sees it, and outside any temp folder, so the system never purges it. It is the
+run's permanent record: nothing deletes it, and a second run on the same branch takes `<feature branch>-2`. Its absolute path is written into the parent card's comment at
+initialisation and is the one thing a fresh coordinator needs to find everything else.
+
+```
+state.json          the run contract (below)
+briefs/             <ticket id>-<role>-r<round>.md — what was actually asked, written before the worker starts
+reports/            <ticket id>-<role>-r<round>.md, batch-<id>-review-r1-<axis>.md, final-review-r<n>-<axis>.md, final-summary.md — STATUS first line, === END === last line
+tickets/            synthesized tickets only (spec items no ticket covered); the real tickets stay where they are
+STOP                its existence stops the run between batches; the content is not read
+watchdog.pid        the armed reserve timer of `scripts/watchdog.sh`; absent when none is armed
+```
+
+Roles: `exec`, `eval`, `repair`, `review`, `deviation`. Files are never overwritten between rounds: `-r1`
+next to `-r3` is the history of a ticket, and the handoff block of a fresh worker is quoted from it. One
+exception: the sessions of one evaluator round share its report draft and an append-only
+`<ticket id>-eval-r<round>.progress.md`. Before a new session starts, copy the draft, when one exists,
+to `<ticket id>-eval-r<round>.<stopped dispatch id>.md`. The shared file is a draft until the current
+Dispatch reports it and it passes the report check.
+
+## `state.json`
+
+```json
+{
+  "spec": "<path or URL>", "tickets_source": "<dir | issue url>",
+  "feature_branch": "<name>", "feature_worktree": "<absolute path>", "feature_worktree_id": "<repoId>::<path>",
+  "base_branch": "main", "run_id": "<orca run id>", "single": false, "parallel": 2, "mode": "full|light", "evaluator": "<agent>[:<model>][:<effort>]", "reviewer": "<agent>[:<model>][:<effort>]", "brain": "<agent>[:<model>][:<effort>]", "run_dir": "<absolute path>",
+  "status": "running|blocked|delivered|merged", "started_at": "<ISO 8601>", "finished_at": null,
+  "phase": "batches|final-gate|delivery|cleanup",
+  "repo": { "gate": "<command>", "full_gate": "<command or same>", "naming": "<rule>", "commit": "<rule>",
+            "review": "<workflow or null>", "mutation": "stryker <command> | manual", "gh_account": "<login or null>", "customs": ["…"] },
+  "overlaps": [["03", "05"]],
+  "feature_pr": null,
+  "final": { "gate": "<sha the full gate was green on | null>", "reviews": ["reports/final-review-r1-<axis>.md — <verdict>"],
+             "repairs": 0, "completeness": "pending|done", "summary": "pending|done" },
+  "owner": ["<ISO 8601> — <an instruction the owner gave in the coordinator chat, word for word>"],
+  "lessons": ["<what failed once in this run, and what works instead>"],
+  "open": ["<a message to the owner that has no answer yet>"],
+  "rotations": 0,
+  "handoff": { "at": "<ISO 8601>", "compactions": 2, "terminal": "<the rotating coordinator's own terminal handle>",
+               "green_at": "<HEAD the gate was green on>", "next": "<the one action the successor starts with>" },
+  "batches": [
+    { "id": 1, "feature_tip": "<sha>", "tickets": ["01"],
+      "status": "planned|in_progress|gating|passed|blocked", "repair_rounds": 0 }
+  ],
+  "tickets": [
+    { "id": "01", "title": "…", "ref": "<file path | issue number>", "goal": "…verbatim…",
+      "depends_on": [], "touches": ["apps/api/**"], "model": "sonnet|opus",
+      "guarantee": "…one sentence…", "threat": "drift|adversarial", "method": "…the approach in force…",
+      "seams": ["<seam>: passes …; refuses …"],
+      "criteria": [ { "text": "…", "cmd": "<scoped command, short output>", "status": "failing|passed|superseded", "evidence": "" } ],
+      "status": "failing|in_progress|objective_passed|passed|blocked", "rounds": 0,
+      "task_id": "", "dispatch_id": "", "terminal": "", "worktree_id": "", "worktree": "", "branch": "",
+      "pr": null, "merge_sha": "", "batch": 0, "notes": [],
+      "eval": { "task_id": "", "dispatch_id": "", "launch": "--agent codex --model <id> --effort <level>",
+                "session": 1, "filter_stops": 0, "next_check": "<ISO 8601>",
+                "files": "<report and progress file: size and mtime at the last check>" } }
+  ],
+  "deviations": [
+    { "kind": "criterion", "ticket": "03", "criterion": "…", "why": "…", "proof": "…", "confirmed_by": ["<dispatch>", "<dispatch>"] },
+    { "kind": "method", "ticket": "01", "was": "…", "now": "…", "why": "…", "round": 0 }
+  ],
+  "untested": [
+    { "ticket": "05", "what": "<code no automated test reaches>", "reason": "no test", "source": "reports/05-exec-r1.md" },
+    { "ticket": "05", "what": "<file:start-end>", "reason": "not mutated: INCONCLUSIVE, 212 mutants", "source": "reports/05-eval-r1.md" }
+  ]
+}
+```
+
+`evaluator`, `reviewer` and `brain` hold the agent values as the flags gave them (`claude` when a flag was
+absent); how a value becomes `worker-start` flags, or the coordinator's launch command for `brain`, is in
+`SKILL.md`. A state written before a flag existed lacks its field: read it as `claude`. A `--brain` in the
+call of a resumed session that differs from the recorded one replaces it from the next rotation on.
+
+`seams` is the text of the SEAMS block, the same in the executor and the evaluator briefs. `untested`
+collects every line that went into a `NO TEST REACHES THIS CODE` slot (`reason: no test`) and every range
+an evaluator listed as `unchecked:` (`reason: not mutated: …`); the final review's brief lists them all,
+each with its reason.
+
+`status` is the run's: `running` from Initialisation, `blocked` whenever the run stops and waits for the
+owner (back to `running` when it resumes), `delivered` with the feature PR, `merged` at Cleanup.
+`finished_at` is set at `delivered`. These two fields and the files' names are what a later analysis of
+many runs reads, so they are kept exact.
+
+## What a successor reads
+
+A coordinator session can end at any moment — a rotation, a usage limit, a closed terminal — and the next
+one has `state.json` and the files of the run directory, never the chat. So the state is written when a
+thing happens, not when the session ends:
+
+- `phase` — where the run is: `batches` (the chunk loop), `final-gate`, `delivery` (the report is posted or
+  the feature PR is open), `cleanup` (the feature PR is merged). With `batches`, `tickets` and `final` it
+  tells the next step without a question.
+- `final` — the steps of the final gate that are finished. A step that is not recorded is run again.
+- `owner` — every instruction the owner gave in the coordinator chat during the run: a changed priority, a
+  ticket to skip, a rule for this run. It binds every later session as it bound the one that heard it.
+- `lessons` — a fact about this run's Orca, repository or machine that cost a retry, with what works: a
+  setup that outlasts the timeout, a command the installed Orca rejects, the `gh` account a push needs.
+- `open` — a question or an escalation sent to the owner and not answered. The answer, when it comes, moves
+  the line into `owner`.
+- `handoff` — set only by a rotation, `null` otherwise. `terminal` is the handle the successor closes;
+  `green_at` saves it one gate run; `next` is the action it starts with. The successor clears `handoff` and
+  adds one to `rotations` as soon as it has taken the run, so a later `--resume` closes nothing.
+
+A state written before these fields existed lacks them: read `phase` from `batches` and `tickets`, and the
+lists as empty.
+
+A `method` deviation is the coordinator's own call (no confirmation, no proof workers): `round: 0` when made
+at initialisation, the round number when made on a "beyond the method" verdict. Conservative answers to
+questions the plan left open go into `notes` (`assumption: …`) and reach the PR body.
+
+A ticket's `dispatch_id` is the executor's Dispatch: the first one, the round's after a rework, the new one
+from the receipt after a `send` to an executor that had already reported. It is the one Accept and Blocked
+release. `terminal` is the executor's terminal, the one a rework round reuses. Both are written when the
+receipt arrives, before anything else happens.
+
+`eval` is the current evaluator of the round, and the executor's fields stay as they are while it runs.
+Its start writes `task_id`, `dispatch_id`, `launch` (the agent flags of that start), `session: 1` and
+`filter_stops: 0`. Every receipt with a new `dispatchId` (a report follow-up, a `continue`, a new
+session) writes its `taskId` and `dispatchId`, sets `filter_stops` to 0 and `next_check` to 10 minutes
+later; only a confirmed start on the manual brief adds one to `session`. Mail, the watchdog and a release of the
+evaluator take `eval.dispatch_id`. `next_check` and `files` are the evaluator's check (SKILL.md, step 3);
+a Claude evaluator has no `next_check`. A new round replaces the whole object.
+
+**Pending actions.** A `send`, a stop or a start that a successor could repeat goes into `notes` in the
+same write as the event that caused it (`pending: continue to <dispatch>`), and its outcome after it
+(`done: <messageId or dispatchId of the receipt>`, with a request id when the receipt or error names
+one). A successor that finds a `pending` line with no outcome checks Orca before anything else:
+`request-show --request <id> --json` when it has a request id, otherwise `worker-show --dispatch <id>
+--json` and `worker-list --run <run id> --json` for a start with the session's task title. It acts only
+on what did not happen, and an action it cannot prove either way goes to `open` for the owner. Debris
+cleanup leaves the child worktree of a pending evaluator start alone.
+
+`criteria[].status` starts `failing` and is flipped only by the coordinator with the exact command and SHA
+in `evidence`. `notes` is the ticket's journal: one line per event (`r2: evaluator BLOCKER — …`,
+`merge conflict with 05, resolved in r2`), the thing the report and the next session read instead of the
+chat.
+
+## Rebuilding after a lost run directory
+
+The directory is permanent, but a moved machine or a deleted folder can still take it. The durable facts
+are elsewhere, so rebuild rather than restart:
+
+1. `orca orchestration run-list --json` — the run whose objective is the spec title (rows are `id` and
+   `objective`; a row with `legacy: true` is read-only history and cannot be bound). Bind it with `run-use`,
+   then `task-list --json` gives every ticket's task id, status and title (`<nn> <title>`), and
+   `worker-list --run <run id> --json` every dispatch that still owns a terminal.
+2. `orca worktree list --json` — children of the feature worktree: worktree ids, branches, linked PRs.
+3. `gh pr list --base <feature branch> --state all --json number,headRefName,state,mergeCommit` — which
+   tickets are merged (their rebased commits are on the feature branch), which are open with commits.
+4. The tickets themselves, re-read from their source, for goals, edges and `touches`.
+5. Reports and briefs are gone: every ticket that is open but not merged restarts at round 1 with the
+   handoff block built from its PR (`gh pr view <n> --json commits,body`), never from memory.
+
+A one-ticket spec has no children: its PR is `gh pr list --head <feature branch> --base <base branch>
+--state all`, and its commits are on the feature branch itself.
+
+Write the rebuilt `state.json`, then continue by the start protocol.
