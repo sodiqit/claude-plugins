@@ -1,6 +1,5 @@
 ---
 name: finding-unknowns
-version: 1.0.0
 description: >
   Use this to orient the user in an unfamiliar domain or codebase area and
   surface the risks and questions they didn't know to ask — their "unknown

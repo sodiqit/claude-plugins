@@ -5,54 +5,27 @@ Guidance for working in this repo — a Claude Code plugin marketplace (`sodiqit
 ## Layout
 
 ```
-.claude-plugin/marketplace.json   # marketplace manifest — lists plugins + their versions (source of truth shown in /plugin UI)
+.claude-plugin/marketplace.json   # marketplace manifest — lists plugins + their versions (shown in /plugin UI)
+release-please-config.json        # one release-please package per plugin
+.release-please-manifest.json     # current version of each plugin (written by release-please)
 plugins/<name>/
   .claude-plugin/plugin.json       # per-plugin manifest (name, description, version, author)
-  skills/<skill>/SKILL.md          # a skill: frontmatter (name, description, version) + body
+  skills/<skill>/SKILL.md          # a skill: frontmatter (name, description) + body — no `version`
   agents/ | commands/              # other plugin components
 ```
 
 Each plugin's `source` in `marketplace.json` points to `./plugins/<name>`.
 
-## Versioning rule (MUST follow)
+## Versioning (automated — never bump versions by hand)
 
-**When you change a skill (or any plugin content), bump the version — otherwise consumers won't reliably pull the update.** Bump in BOTH the skill and its plugin:
+release-please owns every version. Do not edit `version` in `plugin.json`, `marketplace.json` or `.release-please-manifest.json`, and do not add `version` to SKILL.md frontmatter: the plugin version is the only one.
 
-1. **Skill** — bump `version` in the skill's `SKILL.md` frontmatter (add the field if missing).
-2. **Plugin** — bump `version` in `plugins/<name>/.claude-plugin/plugin.json` **and** the matching plugin entry in root `.claude-plugin/marketplace.json`.
+- Write conventional commits scoped to the plugin: `fix(<plugin>): ...` (patch), `feat(<plugin>): ...` (minor), `feat(<plugin>)!: ...` or a `BREAKING CHANGE:` footer (major). `chore:`, `docs:`, `ci:`, `refactor:` do not bump.
+- The bump goes to whichever plugin's `plugins/<name>/` files the commit touches; the scope is for humans. Keep one plugin per `feat`/`fix` commit (and per squash-merged PR) so the bump lands where you mean it.
+- On push to `main`, `.github/workflows/release-please.yml` opens or updates one release PR that bumps `plugins/<name>/.claude-plugin/plugin.json`, that plugin's entry in `.claude-plugin/marketplace.json`, the manifest, and `plugins/<name>/CHANGELOG.md`. The owner reviews and merges it by hand; merging tags `<plugin>-v<version>` and publishes a GitHub release.
+- A new plugin: add it to `marketplace.json`, add a package to `release-please-config.json` (copy an existing entry, change the path, component and the name in the marketplace JSONPath filter), and seed its version in `.release-please-manifest.json` (same value as in `plugin.json` and `marketplace.json`). This is the one time you write a version yourself.
 
-**The plugin version MUST be identical in `plugin.json` and `marketplace.json`** — these two must never drift.
-
-Semver:
-- **patch** (`1.0.0 → 1.0.1`) — fix / wording / small edit to a skill.
-- **minor** (`1.0.0 → 1.1.0`) — added a new skill, agent, or command to the plugin.
-- **major** (`1.0.0 → 2.0.0`) — breaking change (renamed/removed a skill, changed its trigger contract).
-
-After bumping: `git commit && git push`. Consumers update with `/plugin marketplace update sodiqit-plugins` then `/reload-plugins`.
-
-### Before committing — verify no drift (MUST run)
-
-A plugin version is duplicated in two files and skills carry their own `version`; these must never drift. Run this gate before every commit — it prints `OK` or lists problems and exits non-zero:
-
-```bash
-python3 - <<'PY'
-import json, glob, re, sys
-bad = []
-mkt = {p['name']: p.get('version') for p in json.load(open('.claude-plugin/marketplace.json'))['plugins']}
-for name, mv in mkt.items():
-    pv = json.load(open(f'plugins/{name}/.claude-plugin/plugin.json')).get('version')
-    if pv != mv:
-        bad.append(f'{name}: plugin.json={pv} != marketplace.json={mv}')
-for f in glob.glob('plugins/**/SKILL.md', recursive=True):
-    parts = open(f).read().split('---')
-    if len(parts) < 3 or not re.search(r'(?m)^version:', parts[1]):
-        bad.append(f'{f}: missing `version` in frontmatter')
-print('\n'.join(bad) + '\nFAIL' if bad else 'OK')
-sys.exit(1 if bad else 0)
-PY
-```
-
-If it prints anything other than `OK`, fix the listed files before committing.
+Consumers update with `/plugin marketplace update sodiqit-plugins` then `/reload-plugins`.
 
 ## Conventions
 

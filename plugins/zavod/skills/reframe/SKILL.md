@@ -1,6 +1,5 @@
 ---
 name: reframe
-version: 1.0.1
 description: >
   Reframe one engineering question as its general shape and find how large
   players (Stripe, Google, AWS, RFCs, papers) solved it, with confirmed primary

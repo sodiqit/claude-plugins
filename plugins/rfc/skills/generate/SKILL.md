@@ -9,7 +9,6 @@ description: >
   or wants to produce a structured RFC document for architecture review.
   Guides the user through an interactive interview to gather all necessary
   information, then generates a complete RFC using a standardized template.
-version: 1.0.0
 ---
 
 # RFC Document Generation

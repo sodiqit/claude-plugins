@@ -12,7 +12,6 @@ description: >
   from multiple perspectives. Orchestrates 3 personalized architecture
   advisors (Kleppmann, Uncle Bob, Evans) through a structured debate
   protocol based on Analysis of Competing Hypotheses methodology.
-version: 1.1.1
 ---
 
 # Multi-Perspective Architecture Advisory via Agent Teams
