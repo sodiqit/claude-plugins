@@ -11,13 +11,13 @@
     {
       "id": 2,
       "prompt": "/retro week",
-      "expected_output": "the plan line shows N slices (N <= 10) and the DROPPED lines; exactly N readers started, all with --model sonnet --effort medium; one aggregator with --model opus --effort high; failed readers named in the summary coverage section; every brief starts with RETRO-RUN:.",
+      "expected_output": "the plan line shows N slices (N <= 10) and the DROPPED lines; readers started by `scripts/start readers` (no hand-written worker-start or loop), exactly N, all with --model sonnet --effort medium; waits through `scripts/start wait` with no background sleep; one aggregator with --model opus --effort high; failed readers named in the summary coverage section; every brief starts with RETRO-RUN:.",
       "files": []
     },
     {
       "id": 3,
       "prompt": "/retro week --since 2026-11-01, then answer '1 and 3' to the question",
-      "expected_output": "two fixers, each --agent claude --model opus --effort medium --worktree new-child --repo <the item's repo>; summary.md gets two fix: lines; every worker released at the end.",
+      "expected_output": "the question shows only the short numbered lines; `scripts/start fixers <run dir> 1 3` starts one fixer per `репо` line of items 1 and 3 (--agent claude --model opus --effort medium --worktree new-child --repo id:<that repo>); a fix in an installed zavod skill goes to its source in claude-code-setup, not to вручную; summary.md gets one fix: line per fixer; every worker released at the end.",
       "files": []
     }
   ]

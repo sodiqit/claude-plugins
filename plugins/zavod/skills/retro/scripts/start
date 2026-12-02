@@ -1,0 +1,489 @@
+#!/usr/bin/env node
+// retro start: starts, waits on and asks for a retro run's Orca workers. No dependencies.
+// Models, efforts, worktrees, group size and budgets live here, so every run starts the same workers.
+//
+//   start readers    <run dir|plan.json> [--dry-run]   one reader per slice of plan.json
+//   start aggregator <run dir|plan.json> [--dry-run]   writes routes.md, starts the aggregator
+//   start fixers     <run dir> <n>... [--dry-run]       fills briefs/fix-<n>-<repo>.md, one fixer per repo of each item
+//   start wait       <run dir> readers|aggregator|fixers one Orca wait, then the phase's status and verdict
+//   start ask        <run dir> [--send --from <handle>] writes ask.md from summary.md; --send passes ask.md to `orca orchestration ask`
+//
+// Every start is one argv (no shell), its receipt in briefs/<name>.receipt, its stderr in briefs/<name>.err.
+// State: <run dir>/workers.json. A brief that already has a receipt is never started again.
+'use strict';
+const fs = require('fs');
+const path = require('path');
+const os = require('os');
+const { spawn, spawnSync } = require('child_process');
+
+const HOME = os.homedir();
+const GROUP = 4;
+const WAIT_SLICE_MS = 540000; // one Orca wait; fits a 10-minute tool timeout
+const NUDGE_GRACE_MS = 120000; // after the one "report missing" reminder
+const SHORT_MAX = 200; // a top-5 line as the owner sees it
+const ROLES = {
+  reader: { agent: 'claude', model: 'sonnet', effort: 'medium', worktree: 'current', budgetMin: 20 },
+  aggregator: { agent: 'claude', model: 'opus', effort: 'high', worktree: 'current', budgetMin: 20 },
+  fixer: { agent: 'claude', model: 'opus', effort: 'medium', worktree: 'new-child', budgetMin: 60 },
+};
+const PHASE_ROLE = { readers: 'reader', aggregator: 'aggregator', fixers: 'fixer' };
+const SKILL_LOCK = path.join(HOME, '.agents', '.skill-lock.json');
+
+const die = (msg) => { console.error(`start: ${msg}`); process.exit(1); };
+const tilde = (p) => (p.startsWith(HOME + '/') ? '~' + p.slice(HOME.length) : p);
+const orcaBin = () => process.env.ORCA || process.env.ORCA_CLI_COMMAND || 'orca';
+const shq = (s) => (/^[\w@%+=:,./-]+$/.test(s) ? s : `'${String(s).replace(/'/g, `'\\''`)}'`);
+const show = (args) => [orcaBin(), ...args].map(shq).join(' ');
+const readText = (p) => (fs.existsSync(p) ? fs.readFileSync(p, 'utf8') : null);
+const now = () => new Date().toISOString();
+
+// ---------- run dir, plan, state ----------
+
+function resolveRunDir(arg) {
+  if (!arg) die('missing <run dir>');
+  let p = path.resolve(arg.replace(/^~(?=\/|$)/, HOME));
+  if (p.endsWith('.json')) p = path.dirname(p);
+  if (!fs.existsSync(path.join(p, 'plan.json'))) die(`${tilde(p)}/plan.json not found`);
+  return p;
+}
+const loadPlan = (runDir) => JSON.parse(fs.readFileSync(path.join(runDir, 'plan.json'), 'utf8'));
+const statePath = (runDir) => path.join(runDir, 'workers.json');
+function loadState(runDir) {
+  const t = readText(statePath(runDir));
+  return t ? JSON.parse(t) : { runId: null, phases: {} };
+}
+const saveState = (runDir, s) => fs.writeFileSync(statePath(runDir), JSON.stringify(s, null, 2) + '\n');
+
+function orca(args) {
+  const r = spawnSync(orcaBin(), args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+  if (r.error) die(`${show(args)}: ${r.error.message}`);
+  let json = null;
+  try { json = JSON.parse(r.stdout); } catch { /* callers check json */ }
+  return { status: r.status, json, ok: r.status === 0 && !!(json && json.ok), stdout: r.stdout, stderr: r.stderr };
+}
+
+function ensureRun(runDir, state, dry) {
+  if (state.runId) return state.runId;
+  const plan = loadPlan(runDir);
+  const args = ['orchestration', 'run-create', '--environment', 'local', '--objective', `retro ${plan.mode}: ${runDir}`, '--json'];
+  if (dry) { console.log(show(args)); return '<run id from run-create>'; }
+  const r = orca(args);
+  const id = r.json && r.json.result && r.json.result.runId;
+  if (!id) die(`run-create gave no run id:\n${r.stdout}${r.stderr}`);
+  state.runId = id;
+  saveState(runDir, state);
+  return id;
+}
+
+function repoList() {
+  const r = orca(['repo', 'list', '--environment', 'local', '--json']);
+  if (!r.ok) die(`orca repo list failed:\n${r.stdout}${r.stderr}`);
+  return r.json.result.repos.filter((x) => x.kind === 'git');
+}
+
+// ---------- briefs and starts ----------
+
+function checkBrief(runDir, file, must) {
+  const t = readText(file);
+  if (t === null) return [`${tilde(file)}: missing`];
+  const errs = [];
+  const lines = t.split('\n');
+  if (lines[0] !== `RETRO-RUN: ${runDir}`) errs.push(`${tilde(file)}: first line must be "RETRO-RUN: ${runDir}"`);
+  for (const line of must) if (!lines.some((l) => l.trim() === line)) errs.push(`${tilde(file)}: no line "${line}"`);
+  for (const ph of ['<run dir>', 'NN-<source>', '<paths from plan.json', '<"none"'])
+    if (t.includes(ph)) errs.push(`${tilde(file)}: unfilled placeholder ${ph}`);
+  return errs;
+}
+
+function startArgs(role, w, runId) {
+  const r = ROLES[role];
+  const a = ['orchestration', 'worker-start', '--environment', 'local', '--run', runId, '--spec-file', w.brief,
+    '--task-title', w.title, '--worktree', r.worktree];
+  if (role === 'fixer') a.push('--repo', `id:${w.repoId}`, '--name', w.name);
+  a.push('--agent', r.agent, '--model', r.model, '--effort', r.effort, '--json');
+  return a;
+}
+
+function runOne(args, receipt, err) {
+  return new Promise((resolve) => {
+    const out = fs.openSync(receipt, 'w');
+    const er = fs.openSync(err, 'w');
+    const p = spawn(orcaBin(), args, { stdio: ['ignore', out, er] });
+    p.on('error', (e) => { fs.writeSync(er, String(e.message) + '\n'); });
+    p.on('close', (code) => { fs.closeSync(out); fs.closeSync(er); resolve(code); });
+  });
+}
+
+// Reads a receipt into the worker entry: dispatchId on a clean start, error otherwise.
+function readReceipt(entry) {
+  let rec = null;
+  try { rec = JSON.parse(readText(entry.receipt)); } catch { /* unknown below */ }
+  const res = rec && rec.result;
+  delete entry.error;
+  if (rec && rec.ok && res && res.dispatchId && !res.failedStage) entry.dispatchId = res.dispatchId;
+  else entry.error = rec ? 'start failed: follow the recovery commands in its receipt' : 'unknown outcome (no receipt): check worker-list before anything else';
+}
+
+async function startPhase(runDir, phase, workers, dry) {
+  const role = PHASE_ROLE[phase];
+  const state = loadState(runDir);
+  if (!dry && state.phases[phase]) die(`${phase} already started; a phase is started once (workers.json). Wait on it: start wait ${runDir} ${phase}`);
+  const already = workers.filter((w) => fs.existsSync(w.receipt));
+  if (already.length && !dry)
+    die(`already started (receipt exists), never start again: ${already.map((w) => w.name).join(', ')}`);
+  const runId = ensureRun(runDir, state, dry);
+  if (dry) {
+    for (const w of already) console.log(`# ${w.name}: receipt exists, a real start refuses it`);
+    workers.forEach((w, i) => {
+      if (i % GROUP === 0) console.log(`# group ${i / GROUP + 1} (parallel)`);
+      console.log(`${show(startArgs(role, w, runId))} >${shq(w.receipt)} 2>${shq(w.err)}`);
+    });
+    console.log(`# ${workers.length} ${role}(s): --agent ${ROLES[role].agent} --model ${ROLES[role].model} --effort ${ROLES[role].effort}; budget ${ROLES[role].budgetMin} min from the last start`);
+    return;
+  }
+  // The phase is recorded before the first start, so an interrupted start still leaves every worker on record.
+  const ph = { budgetMin: ROLES[role].budgetMin, lastStartAt: now(),
+    workers: workers.map((w) => ({ name: w.name, brief: w.brief, report: w.report, receipt: w.receipt, err: w.err, state: 'planned' })) };
+  state.phases[phase] = ph;
+  saveState(runDir, state);
+  for (let i = 0; i < workers.length; i += GROUP) {
+    const group = ph.workers.slice(i, i + GROUP);
+    group.forEach((e) => { e.state = 'starting'; });
+    saveState(runDir, state);
+    const codes = await Promise.all(group.map((e, k) => runOne(startArgs(role, workers[i + k], runId), e.receipt, e.err)));
+    group.forEach((e, k) => {
+      e.exit = codes[k];
+      e.startedAt = now();
+      e.state = 'started';
+      readReceipt(e);
+      console.log(`${e.name}: exit ${codes[k]} · ${e.dispatchId ? `started ${e.dispatchId}` : e.error}`);
+      if (!e.dispatchId) {
+        console.log(`  receipt: ${readText(e.receipt) || '(empty)'}`);
+        console.log(`  stderr:  ${readText(e.err) || '(empty)'}`);
+      }
+    });
+    ph.lastStartAt = now();
+    saveState(runDir, state);
+  }
+  const bad = ph.workers.filter((w) => !w.dispatchId);
+  console.log(`${phase}: ${ph.workers.length - bad.length}/${ph.workers.length} started, run ${runId}.`);
+  if (bad.length) console.log(`Not started, never start them again; they are failed in the result: ${bad.map((w) => w.name).join(', ')}`);
+  console.log(`Next: node ${tilde(__filename)} wait ${runDir} ${phase}`);
+}
+
+function readers(runDir, dry) {
+  const plan = loadPlan(runDir);
+  if (!plan.slices || !plan.slices.length) die('plan.json has no slices');
+  const b = path.join(runDir, 'briefs');
+  const workers = plan.slices.map((s) => {
+    const name = s.name.replace(/\.md$/, '');
+    return { name, title: `retro · reader ${name}`, brief: path.join(b, `${name}.md`), report: path.join(runDir, 'reports', `${name}.md`),
+      receipt: path.join(b, `${name}.receipt`), err: path.join(b, `${name}.err`), slice: s.file };
+  });
+  const errs = workers.flatMap((w) => checkBrief(runDir, w.brief, [`SLICE: ${w.slice}`, `REPORT: ${w.report}`]));
+  const want = new Set(workers.map((w) => `${w.name}.md`));
+  const extra = fs.existsSync(b) ? fs.readdirSync(b).filter((f) => /^\d\d-.*\.md$/.test(f) && !want.has(f)) : [];
+  for (const f of extra) errs.push(`briefs/${f}: no such slice in plan.json (one reader per slice, no more)`);
+  if (errs.length) die(`nothing started:\n  ${errs.join('\n  ')}`);
+  return startPhase(runDir, 'readers', workers, dry);
+}
+
+// ---------- routes: where a fix lands ----------
+
+// Installed skills come from ~/.agents/.skill-lock.json: each names its source repo and the skill's path in it.
+function installedSkills() {
+  const t = readText(SKILL_LOCK);
+  if (!t) return [];
+  const j = JSON.parse(t);
+  const skills = j.skills || j;
+  return Object.entries(skills).filter(([, v]) => v && v.source && v.skillPath)
+    .map(([name, v]) => ({ name, source: v.source, dir: path.posix.dirname(v.skillPath) }));
+}
+
+function routes(runDir, dry) {
+  const repos = repoList();
+  const byKey = new Map(repos.filter((r) => r.gitRemoteIdentity).map((r) => [r.gitRemoteIdentity.canonicalKey, r]));
+  const lines = ['# Routes: where a fix lands', '',
+    'A fix lands where its file\'s source lives. A path inside an Orca repo below is fixed in that repo by a',
+    'fixer, one fixer per repo. Name the repo exactly as written here; give paths inside it relative to its root.',
+    '', '## Orca repos'];
+  for (const r of repos) lines.push(`- ${r.displayName}: ${r.path}`);
+  lines.push('', '## Installed skills built from a repo',
+    'The installed copy is a build. Fix the source path in the repo named; the change ships through that',
+    'repo\'s PR, and after merge the owner reinstalls with the command given.', '');
+  const unrouted = [];
+  for (const s of installedSkills()) {
+    const repo = byKey.get(`github.com/${s.source}`);
+    if (!repo) { unrouted.push(s.name); continue; }
+    lines.push(`- ~/.agents/skills/${s.name}/… and ~/.claude/skills/${s.name}/… → repo ${repo.displayName}: ${s.dir}/… — после мержа: npx skills add ${s.source} --skill ${s.name} -g -a claude-code -a codex -y`);
+  }
+  if (!readText(SKILL_LOCK)) lines.push(`(no ${tilde(SKILL_LOCK)}: no installed skill has a known source this run)`);
+  lines.push('', '## вручную', 'Only a path in no repo above stays вручную: ~/.claude/settings.json, ~/.claude.json, system',
+    'installs, a bot folder outside every repo, a file under ~/.agents or ~/.claude that no repo above builds' +
+    (unrouted.length ? ` (installed skills with no Orca repo: ${unrouted.join(', ')}).` : '.'), '');
+  const text = lines.join('\n');
+  if (dry) { console.log(`# would write ${tilde(path.join(runDir, 'routes.md'))}:`); console.log(text); }
+  else fs.writeFileSync(path.join(runDir, 'routes.md'), text);
+}
+
+function aggregator(runDir, dry) {
+  const state = loadState(runDir);
+  const rp = state.phases.readers;
+  if (!dry && !(rp && rp.result)) die(`readers phase not over: run wait ${runDir} readers until it prints PHASE DONE or BUDGET OVER`);
+  routes(runDir, dry);
+  const b = path.join(runDir, 'briefs');
+  const w = { name: 'aggregator', title: 'retro · aggregator', brief: path.join(b, 'aggregator.md'), report: path.join(runDir, 'summary.md'),
+    receipt: path.join(b, 'aggregator.receipt'), err: path.join(b, 'aggregator.err') };
+  const errs = checkBrief(runDir, w.brief, [`OUTPUT: ${w.report}`, `ROUTES: ${path.join(runDir, 'routes.md')}`]);
+  if (errs.length) die(`nothing started:\n  ${errs.join('\n  ')}`);
+  return startPhase(runDir, 'aggregator', [w], dry);
+}
+
+// ---------- summary.md ----------
+
+function section(text, title) {
+  const lines = text.split('\n');
+  const i = lines.findIndex((l) => l.trim() === `## ${title}`);
+  if (i < 0) return null;
+  const out = [];
+  for (let k = i + 1; k < lines.length && !/^## /.test(lines[k]) && lines[k] !== '=== END ==='; k++) out.push(lines[k]);
+  return out;
+}
+
+function topItems(text) {
+  const sec = section(text, 'Топ 5');
+  if (!sec) die('summary.md has no "## Топ 5" section');
+  const items = [];
+  for (const l of sec) {
+    const m = l.match(/^(\d+)\. /);
+    if (m) items.push({ n: Number(m[1]), short: l, block: [l] });
+    else if (items.length && /^\s+\S/.test(l)) items[items.length - 1].block.push(l);
+  }
+  for (const it of items) {
+    it.repos = it.block.map((l) => l.match(/^\s+репо ([^:]+): (.*)$/)).filter(Boolean).map((m) => ({ name: m[1].trim(), part: m[2].trim() }));
+    it.manual = it.block.filter((l) => /^\s+вручную: /.test(l)).map((l) => l.trim());
+  }
+  return items;
+}
+
+function slugOf(name) { return name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'repo'; }
+
+// ---------- fixers ----------
+
+function fixerTemplate() {
+  const t = readText(path.join(__dirname, '..', 'references', 'fixer-brief.md'));
+  const m = t && t.match(/## The brief[\s\S]*?\n```\n([\s\S]*?)\n```/);
+  if (!m) die('references/fixer-brief.md: no brief block under "## The brief"');
+  return m[1];
+}
+
+function fixers(runDir, nums, dry) {
+  if (!nums.length || nums.some((x) => !/^\d+$/.test(x))) die('usage: start fixers <run dir> <n> [<n>...] (item numbers of "## Топ 5")');
+  const summary = readText(path.join(runDir, 'summary.md'));
+  if (!summary) die('summary.md missing');
+  const items = topItems(summary);
+  const repos = repoList();
+  const tpl = fixerTemplate();
+  const b = path.join(runDir, 'briefs');
+  const workers = [];
+  const manual = [];
+  const errs = [];
+  for (const n of [...new Set(nums.map(Number))]) {
+    const it = items.find((x) => x.n === n);
+    if (!it) { errs.push(`item ${n}: not in "## Топ 5" of summary.md`); continue; }
+    if (!it.repos.length && !it.manual.length) { errs.push(`item ${n}: neither a "репо <name>:" nor a "вручную:" line, not routed`); continue; }
+    const seen = new Set();
+    for (const r of it.repos) {
+      const repo = repos.find((x) => x.displayName === r.name);
+      if (!repo) { errs.push(`item ${n}: repo "${r.name}" is not an Orca repo (orca repo list)`); continue; }
+      if (seen.has(repo.id)) { errs.push(`item ${n}: two "репо ${r.name}" lines; one per repo`); continue; }
+      seen.add(repo.id);
+      const id = `fix-${n}-${slugOf(r.name)}`;
+      if (workers.some((w) => w.id === id)) { errs.push(`item ${n}: repos map to one name ${id}`); continue; }
+      const report = path.join(runDir, 'reports', `${id}.md`);
+      const fill = { 'run dir': runDir, n: String(n), repo: r.name, 'repo part': r.part, report, 'the item block': it.block.join('\n') };
+      const text = tpl.replace(/<(run dir|n|repo|repo part|report|the item block)>/g, (m, k) => fill[k]);
+      workers.push({ id, name: `retro-${id}`, title: `retro · fix ${n} · ${r.name}`, brief: path.join(b, `${id}.md`), text, repoId: repo.id,
+        report, receipt: path.join(b, `${id}.receipt`), err: path.join(b, `${id}.err`) });
+    }
+    for (const m of it.manual) manual.push(`item ${n} · ${m}`);
+  }
+  if (errs.length) die(`nothing started:\n  ${errs.join('\n  ')}`);
+  for (const m of manual) console.log(`${m}   (вручную: for the owner, in the last message)`);
+  const state = loadState(runDir);
+  if (!dry) { state.manual = manual; saveState(runDir, state); }
+  if (!workers.length) {
+    console.log('No repo part among these items: no fixer to start.');
+    if (!dry) { state.phases.fixers = { budgetMin: 0, lastStartAt: now(), workers: [], result: { done: [], failed: [], timedOut: [] } }; saveState(runDir, state); }
+    return;
+  }
+  for (const w of workers) {
+    if (dry) { console.log(`# would write ${tilde(w.brief)} (${w.text.length} chars)`); continue; }
+    if (!fs.existsSync(w.receipt)) fs.writeFileSync(w.brief, w.text);
+  }
+  return startPhase(runDir, 'fixers', workers, dry);
+}
+
+// ---------- wait ----------
+
+function reportStatus(role, file) {
+  const t = readText(file);
+  if (!t) return null;
+  const lines = t.trimEnd().split('\n');
+  const first = role === 'aggregator' ? /^# Retro/ : /^STATUS:/;
+  if (!first.test(lines[0]) || lines[lines.length - 1].trim() !== '=== END ===') return null;
+  return role === 'aggregator' ? 'summary written' : lines[0].replace(/^STATUS:\s*/, '');
+}
+
+// Orca's concise view gives waitingOnHuman as "unknown", a "no…" value, or "<reason> (via <source>)".
+function onHumanPrompt(s) {
+  const h = s.waitingOnHuman;
+  if (h === true) return 'parked on a human prompt';
+  if (typeof h === 'string' && /\(via [^)]+\)/.test(h)) return h;
+  return null;
+}
+
+// One worker, with the mechanical cases handled here: a settled worker without a complete report is
+// reminded once, a worker parked on a human prompt is stopped, a reported and settled worker is released.
+// A flag is recorded only when Orca accepted the command; a refused command is retried on the next wait.
+function settle(role, w, save) {
+  if (w.state === 'planned' || w.state === 'starting') readReceipt(w);
+  if (!w.dispatchId) return { st: 'failed', why: w.error };
+  const s = (orca(['orchestration', 'worker-show', '--environment', 'local', '--dispatch', w.dispatchId, '--json']).json || {}).result || {};
+  const settled = s.stage === 'settled' || s.liveness === 'exited';
+  const rep = reportStatus(role, w.report);
+  if (rep) {
+    if (!settled) return { st: 'running', why: 'report in, waiting for worker_done' };
+    if (!w.released) {
+      const r = orca(['orchestration', 'worker-release', '--environment', 'local', '--dispatch', w.dispatchId, '--json']);
+      if (r.ok) { w.released = true; save(); } else return { st: 'running', why: `report in; release refused, retried next wait: ${(r.stderr || r.stdout).trim().split('\n').pop()}` };
+    }
+    const good = role === 'aggregator' || /^(DONE|PARTIAL|PR_OPEN)\b/.test(rep);
+    return { st: good ? 'done' : 'failed', why: rep };
+  }
+  if (w.stopped) return { st: 'failed', why: 'stopped: parked on a human prompt' };
+  const prompt = onHumanPrompt(s);
+  if (prompt) {
+    const r = orca(['orchestration', 'worker-stop', '--environment', 'local', '--dispatch', w.dispatchId, '--json']);
+    if (r.ok) { w.stopped = true; save(); return { st: 'failed', why: `stopped: ${prompt}` }; }
+    return { st: 'running', why: `${prompt}; worker-stop refused, retried next wait` };
+  }
+  if (settled) {
+    if (!w.nudgedAt) {
+      const r = orca(['orchestration', 'send', '--environment', 'local', '--to', `dispatch:${w.dispatchId}`, '--subject', 'report missing',
+        '--body', `Write ${w.report} now, in the format of your brief, then send worker_done.`, '--json']);
+      if (r.ok) { w.nudgedAt = now(); save(); return { st: 'running', why: 'report missing: reminded once' }; }
+      return { st: 'running', why: 'report missing; reminder refused, retried next wait' };
+    }
+    if (Date.now() - Date.parse(w.nudgedAt) > NUDGE_GRACE_MS)
+      return { st: 'failed', why: `no report after one reminder (${s.state || '?'}, ${s.liveness || '?'})` };
+  }
+  return { st: 'running', why: `${s.state || '?'} · ${s.stage || '?'}` };
+}
+
+function wait(runDir, phase) {
+  const role = PHASE_ROLE[phase];
+  if (!role) die('usage: start wait <run dir> readers|aggregator|fixers');
+  const state = loadState(runDir);
+  const ph = state.phases[phase];
+  if (!ph) die(`${phase} not started`);
+  if (ph.result) { console.log(`RESULT: ${JSON.stringify(ph.result)}`); console.log(`PHASE DONE: ${phase} (already over)`); return; }
+  const save = () => saveState(runDir, state);
+  const evaluate = () => ph.workers.map((w) => ({ name: w.name, dispatchId: w.dispatchId, ...settle(role, w, save) }));
+  const deadline = Date.parse(ph.lastStartAt) + ph.budgetMin * 60000;
+  let left = deadline - Date.now();
+  if (evaluate().some((s) => s.st === 'running') && left > 0) {
+    // A reminded worker is judged again when its grace ends, even if no mail arrives.
+    const graceEnds = ph.workers.filter((w) => w.nudgedAt && !w.released).map((w) => Date.parse(w.nudgedAt) + NUDGE_GRACE_MS - Date.now()).filter((x) => x > 0);
+    const ms = Math.max(1000, Math.min(left, WAIT_SLICE_MS, ...graceEnds.map((x) => x + 1000)));
+    const args = ['orchestration', 'check', '--environment', 'local', '--run', state.runId, '--wait',
+      '--types', 'worker_done,escalation,question', '--timeout-ms', String(ms), '--json'];
+    const r = spawnSync(orcaBin(), args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+    console.log('== MAIL (answer each question and approval as references/orca.md says) ==');
+    console.log((r.stdout || '').trim() || '(none: the wait timed out)');
+    if (r.status && !(r.stdout || '').trim()) console.log(`check exited ${r.status}: ${(r.stderr || '').trim().split('\n').pop()}`);
+  }
+  left = deadline - Date.now();
+  const all = evaluate();
+  console.log(`== ${phase.toUpperCase()} ==`);
+  for (const s of all) console.log(`${s.name}\t${s.dispatchId || '-'}\t${s.st}${s.why ? '\t' + s.why : ''}`);
+  const running = all.filter((s) => s.st === 'running');
+  const result = (timedOut) => {
+    ph.result = {
+      done: all.filter((s) => s.st === 'done').map((s) => `${s.name} — ${s.why}`),
+      failed: all.filter((s) => s.st === 'failed').map((s) => `${s.name} — failed — ${s.why}`),
+      timedOut: timedOut.map((s) => `${s.name} — timed out — ${s.dispatchId}, left running`),
+    };
+    save();
+    console.log(`RESULT (also in workers.json): ${JSON.stringify(ph.result)}`);
+  };
+  if (!running.length) { result([]); console.log(`PHASE DONE: ${phase}`); }
+  else if (left <= 0) { result(running); console.log(`BUDGET OVER: go on with the reports that are in; timed out: ${running.map((s) => `${s.name} (${s.dispatchId})`).join(', ')}`); }
+  else console.log(`WAIT AGAIN: ${running.length} running, ${Math.ceil(left / 60000)} min of budget left`);
+}
+
+// ---------- ask ----------
+
+function ask(runDir, send, from) {
+  if (send && !from) die('--send needs --from <your handle from the preamble>');
+  const text = readText(path.join(runDir, 'summary.md'));
+  if (!text) die('summary.md missing');
+  const held = (section(text, 'Фикс не удержался') || []).filter((l) => /^- /.test(l));
+  const items = topItems(text);
+  const unrouted = items.filter((it) => !it.repos.length && !it.manual.length).map((it) => it.n);
+  if (unrouted.length) die(`top-5 items ${unrouted.join(', ')} have no "репо" or "вручную" line: the summary is not routed; ask the aggregator (send --to dispatch:<its id>) to route them, then wait on it again`);
+  const out = [`Ретро: ${tilde(path.join(runDir, 'summary.md'))}`];
+  if (held.length) out.push('', 'Фикс не удержался:', ...held);
+  if (!items.length) out.push('', 'Топ 5 пуст: повторяющихся ошибок нет. Применять нечего.');
+  else {
+    out.push('', 'Топ 5:');
+    for (const it of items) {
+      const mark = it.repos.length ? (it.manual.length ? 'фиксер + вручную' : 'фиксер') : 'вручную';
+      const line = it.short.length > SHORT_MAX ? it.short.slice(0, SHORT_MAX - 1) + '…' : it.short;
+      out.push(`${line} [${mark}]`);
+    }
+    out.push('', 'Что применить? Номера, «все» или «ничего».');
+  }
+  const file = path.join(runDir, 'ask.md');
+  fs.writeFileSync(file, out.join('\n') + '\n');
+  const q = readText(file).trimEnd();
+  console.log(q);
+  if (!items.length) { console.log('\nNothing to approve: skip step 5 and go to cleanup.'); }
+  if (!send) { console.log(`\nWritten to ${tilde(file)}.`); return; }
+  const r = spawnSync(orcaBin(), ['orchestration', 'ask', '--question', q, '--from', from, '--json'], { encoding: 'utf8' });
+  console.log(`\n== ask receipt (exit ${r.status}) ==\n${(r.stdout || '').trim()}${r.stderr ? '\n' + r.stderr.trim() : ''}`);
+  if (r.status !== 0) die('the question was not delivered: show the receipt above to the owner in this chat and stop');
+  console.log('End your turn; Orca wakes you with the answer.');
+}
+
+// ---------- main ----------
+
+const USAGE = 'usage: start readers|aggregator <run dir> [--dry-run] · start fixers <run dir> <n>... [--dry-run] · ' +
+  'start wait <run dir> readers|aggregator|fixers · start ask <run dir> [--send --from <handle>]';
+const FLAGS = { readers: ['--dry-run'], aggregator: ['--dry-run'], fixers: ['--dry-run'], wait: [], ask: ['--send', '--from'] };
+
+async function main() {
+  const argv = process.argv.slice(2);
+  const cmd = argv[0];
+  if (!cmd || cmd === '--help' || cmd === '-h') { console.log(USAGE); return; }
+  if (!FLAGS[cmd]) die(USAGE);
+  const pos = [];
+  const opt = {};
+  for (let i = 1; i < argv.length; i++) {
+    const a = argv[i];
+    if (!a.startsWith('--')) { pos.push(a); continue; }
+    if (!FLAGS[cmd].includes(a)) die(`${cmd}: unknown flag ${a}\n${USAGE}`);
+    if (a === '--from') { if (!argv[i + 1] || argv[i + 1].startsWith('--')) die('--from needs a handle'); opt.from = argv[++i]; } else opt[a.slice(2)] = true;
+  }
+  const runDir = resolveRunDir(pos[0]);
+  const rest = pos.slice(1);
+  const dry = !!opt['dry-run'];
+  if (cmd !== 'fixers' && rest.length > (cmd === 'wait' ? 1 : 0)) die(`${cmd}: unexpected ${rest.join(' ')}\n${USAGE}`);
+  if (cmd === 'readers') return readers(runDir, dry);
+  if (cmd === 'aggregator') return aggregator(runDir, dry);
+  if (cmd === 'fixers') return fixers(runDir, rest, dry);
+  if (cmd === 'wait') return wait(runDir, rest[0]);
+  if (cmd === 'ask') return ask(runDir, !!opt.send, opt.from);
+}
+
+main().catch((e) => die(e.stack || String(e)));

@@ -2,48 +2,58 @@
 
 ## Which items get a fixer
 
-Before asking the owner (step 4), sort each top-5 item by its "where" path. `ORCA repo list --json`
-gives the repo whose path contains it: that item can get a fixer. A path no Orca repo contains (a file
-in `~/.agents`, `~/.claude`, a bot folder) gets no fixer: show it in step 4 marked "вручную" with its
-one-line change, and the owner applies it by hand. Never start a fixer with `--worktree current` or in
-another repository to get around this.
+The aggregator routed every file of a top-5 fix (its brief, step ROUTE): each `репо <repo>:` line under
+an item is one fixer in that Orca repo; each `вручную:` line is a change the owner makes by hand. An
+installed zavod skill (`~/.agents/skills/<name>/…`) is a `репо` line on its source in the plugins repo,
+so it gets a fixer like any other repo file. `START ask` marks each item from these lines: "фиксер:
+<repos>", "+ вручную", or "вручную" alone.
+
+An item touching two repos gets two fixers, one per repo, each changing only its own repo's part; its
+`вручную` line goes to the owner separately, in the last message.
 
 ## Start
 
 ```sh
-ORCA orchestration worker-start --environment local --run <run id> --spec-file <run dir>/briefs/fix-<n>.md \
-  --task-title "retro · fix <n>" --worktree new-child --repo id:<repoId> --name retro-fix-<n> \
-  --agent claude --model opus --effort medium --json
+START fixers <run dir> <n> [<n>...]
 ```
 
-One fixer per approved item, all started in parallel (groups of up to 4). A new-child worker is kept open
-by default: release it (`worker-release --dispatch <id>`) after its `worker_done`, and remove its
-worktree (`ORCA worktree rm --worktree <selector>`) once its PR is merged or closed.
+For each approved item it fills the brief below once per `репо` line into
+`briefs/fix-<n>-<repo>.md`, resolves the repo with `orca repo list`, and starts one fixer per brief
+with the fixer row of the skill's hard-rules table. It prints each item's `вручную` lines: they go to
+the owner. An item with no
+`репо` line starts nothing and is named in the error. Then `START wait <run dir> fixers`, as in
+[orca.md](orca.md). A fixer's worktree is removed (`ORCA worktree rm --worktree <selector>`) once its PR
+is merged or closed.
 
 ## Recording the outcome
 
-Append one line per fixer to `summary.md`, before its `=== END ===`:
+Append one line per fixer to `summary.md`, before its `=== END ===`, from its report
+`reports/fix-<n>-<repo>.md`:
 
-- `fix: <n> <class> → PR <url> (open)` — the PR is open; the next run's aggregator checks its state.
-- `fix: <n> <class> → failed: <reason>` — nothing landed.
+- `fix: <n> <repo> <class> → PR <url> (open)` — the PR is open; the next run's aggregator checks its state.
+- `fix: <n> <repo> <class> → failed: <reason>` — nothing landed.
 
 Only a merged PR counts as a fix that can "not hold". The aggregator checks `gh pr view <url> --json
 state` for each `fix:` line it reads.
 
 ## The brief
 
-One brief per approved item, `briefs/fix-<n>.md`. Copy the item's line from `summary.md` verbatim into
-ITEM; change nothing else.
+`START fixers` fills this block; `<the item block>` is the item's numbered line with its indented lines,
+verbatim from `summary.md`.
 
 ```
 RETRO-RUN: <run dir>
 
-You are a retro fixer. The owner approved one fix for a mistake agents keep repeating. Make it, prove it
-works on the real past mistake, and open a pull request. You work in your own worktree of this
-repository.
+You are a retro fixer. The owner approved one fix for a mistake agents keep repeating. Make this
+repository's part of it, prove it works on the real past mistake, and open a pull request. You work in
+your own worktree of repository <repo>.
 
 ITEM (verbatim from <run dir>/summary.md, item <n>):
-  <the item line>
+<the item block>
+
+YOUR PART (repo <repo>): <repo part>
+Other `репо` lines of the item belong to other fixers; `вручную` lines belong to the owner. You change
+only YOUR PART, in this repository.
 
 RULES:
 - Follow this repository's own rules: read its AGENTS.md / CLAUDE.md and follow its commit, branch,
@@ -54,20 +64,25 @@ RULES:
 - Make the fix at the level the item names. If that level does not work here, take the next one down
   the list (architecture → types → lint/hook/script → test → skill line → AGENTS.md/MEMORY.md) and say
   why.
+- An item that names an installed copy (`~/.agents/skills/…`, `~/.claude/skills/…`) is fixed at the
+  source path in YOUR PART; the installed copy stays as it is. When YOUR PART names a reinstall command
+  ("после мержа: …"), the PR body ends with it under "After merge", for the owner to run.
 - Prove it: run the new check against the past mistake the item quotes (reproduce it in a test fixture,
   or run the hook/lint on the offending input) and show it fails there, then passes on correct input.
   Put both outputs in the PR body.
 - Your changes stay inside your worktree, and the PR stays open for the owner to merge (a guardrail:
-  the logs, ~/.retro and other repositories are read-only to you).
+  the logs, installed skills, other repositories and ~/.retro are read-only to you, except your
+  report file below).
 
 DONE means: the PR is open, and its body shows the check failing on the past mistake and passing on
 correct input.
 
-REPORT — write <run dir>/reports/fix-<n>.md:
+REPORT — write <report>:
   first line: STATUS: PR_OPEN | BLOCKED (<rule>) | FAILED (<why>)
   - pr: <url>
   - change: <one line>
   - proof: <the command; it failed on the past case: yes/no; it passes now: yes/no>
+  - after merge: <the reinstall command, or "nothing">
   last line: === END ===
 Then worker_done with --report-path <that file>; outcome succeeded for PR_OPEN, failed otherwise.
 ```
