@@ -22,6 +22,9 @@ change in `<dir>/NOTES.md`.
 1. **Id**: `<role>-<short>-<nn>`, lowercase, for example `hunt-sol-03`, `vote-astra-01`.
 2. **Brief**: write `<dir>/briefs/<id>.md`: [worker-brief.md](worker-brief.md) with its placeholders filled,
    then the method's prompt for that role, assembled exactly as the method says (verbatim blocks included).
+   Before you write it, load the `writing-for-agents` skill with the Skill tool (in Codex, invoke
+   `$writing-for-agents`) and write it by that skill. The brief template and the method's verbatim blocks
+   stay as they are; the skill covers the text you write into them.
 3. **Scratch**: create `<dir>/agents/<id>/scratch/`.
 4. **Start**:
    `orca orchestration worker-start --spec-file <dir>/briefs/<id>.md --task-title "<run>/<lane> <id>" --worktree path:<workspace> --agent <agent> --model <model> --effort <effort> --json`.

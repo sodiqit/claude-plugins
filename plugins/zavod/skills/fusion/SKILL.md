@@ -64,6 +64,10 @@ conversation, so everything it needs is in the brief or reachable from a path in
 keep the user's question verbatim — a paraphrase answers your reading of the question, and then the whole
 panel inherits one bias.
 
+Before you write a brief (a panelist's or the judge's), load the `writing-for-agents` skill with the Skill
+tool (in Codex, invoke `$writing-for-agents`) and write it by that skill. The template stays as it is; the
+skill covers the text you write into it.
+
 ```
 You are one of several independent experts asked the same question. Answer it yourself, from your own
 research. Do not look for the other experts' answers.

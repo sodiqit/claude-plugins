@@ -79,6 +79,8 @@ Iterate until the user approves the breakdown.
 
 ### 5. Publish the tickets to the configured tracker
 
+An agent implements each ticket. Before you write the tickets, load the `writing-for-agents` skill with the Skill tool (in Codex, invoke `$writing-for-agents`) and write them by that skill. The templates below stay as they are; the skill covers the text you write into them.
+
 Publish the approved tickets. **How** depends on the tracker `/setup-repo` configured; the tickets are the same either way, only the shape of the blocking edges changes:
 
 - **Local files** → write one file per ticket under `.scratch/<feature-slug>/issues/<NN>-<slug>.md`, numbered from `01` in dependency order (blockers first). Each file's "Blocked by" lists the numbers/titles it depends on. Use the per-ticket file template below: one ticket per file, never a single combined file.
