@@ -28,6 +28,19 @@
     "./skills/interactive-diagram",
     "./skills/audit-swarm",
     "./skills/fusion",
-    "./skills/x-search"
+    "./skills/x-search",
+    "./skills/grilling",
+    "./skills/domain-modeling",
+    "./skills/grill-with-docs",
+    "./skills/pr",
+    "./skills/handoff",
+    "./skills/research",
+    "./skills/prototype",
+    "./skills/writing-for-agents",
+    "./skills/diagnosing-bugs",
+    "./skills/teach",
+    "./skills/codebase-design",
+    "./skills/setup-repo",
+    "./skills/technical-writing"
   ]
 }
