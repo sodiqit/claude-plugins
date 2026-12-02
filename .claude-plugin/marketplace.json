@@ -1,8 +1,10 @@
 {
   "name": "sodiqit-plugins",
   "owner": {
-    "name": "sodiqit"
+    "name": "sodiqit",
+    "url": "https://github.com/sodiqit"
   },
+  "description": "sodiqit's Claude Code plugins: review agents, architecture debate, RFCs, everyday skills, DevOps and the zavod dev stack.",
   "plugins": [
     {
       "name": "review-toolkit",
@@ -38,7 +40,15 @@
       "name": "zavod",
       "source": "./plugins/zavod",
       "description": "Universal dev stack of skills organized by task stage: discussion, execution, retro, verification.",
-      "version": "0.1.1"
+      "version": "0.1.1",
+      "category": "engineering",
+      "keywords": [
+        "engineering",
+        "skills",
+        "code-review",
+        "architecture-review",
+        "orchestration"
+      ]
     }
   ]
 }

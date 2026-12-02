@@ -1,8 +1,27 @@
 {
   "name": "zavod",
-  "description": "Universal dev stack of skills organized by task stage: discussion, execution, retro, verification.",
   "version": "0.1.1",
+  "description": "Universal dev stack of skills organized by task stage: discussion, execution, retro, verification.",
   "author": {
-    "name": "sodiqit"
-  }
+    "name": "sodiqit",
+    "url": "https://github.com/sodiqit"
+  },
+  "homepage": "https://github.com/sodiqit/claude-plugins/tree/main/plugins/zavod",
+  "repository": "https://github.com/sodiqit/claude-plugins",
+  "license": "MIT",
+  "keywords": [
+    "engineering",
+    "skills",
+    "code-review",
+    "architecture-review",
+    "orchestration",
+    "orca",
+    "research"
+  ],
+  "skills": [
+    "./skills/reframe",
+    "./skills/orchestrate-orca",
+    "./skills/code-review",
+    "./skills/architecture-review"
+  ]
 }

@@ -27,7 +27,7 @@ Revision <date> · derived from <the rule files and measurements it was built fr
 | targeted run | <how to test one project> | … |
 | diff scan | <grep over the diff whose hits go to the evaluator verbatim> | … |
 | parallel | <n> — <why: cores, shared ports, shared state> | measurement |
-| review | <workflow name and how to invoke it over a range; `zavod:code-review` by default> | … |
+| review | <workflow name and how to invoke it over a range; `code-review` by default> | … |
 | review rounds | <n complete passes before delivery> | owner decision |
 | evaluator | <agent value for the ticket evaluators, `<agent>[:<model>][:<effort>]`; optional> | owner decision |
 | reviewer | <agent value for the code reviews; optional> | owner decision |
@@ -76,8 +76,8 @@ inputs, what is a pass; omit the section when there are none>
 - `ci` says where the coordinator watches checks: on each chunk PR while its evaluator works, or only on
   the feature PR at Delivery. Without the slot, the first chunk PR answers it: `gh pr checks <n>` that
   reports no checks means chunk PRs have none.
-- `review` names the workflow that the spec and standards review workers invoke, `zavod:code-review` by
-  default; the architecture review worker invokes `zavod:architecture-review` in every case
+- `review` names the workflow that the spec and standards review workers invoke, `code-review` by
+  default; the architecture review worker calls the Skill tool with "architecture-review" in every case
   (`references/briefs.md`).
 - `mutation` is `stryker <command>` or `manual`; no slot means `manual`. The command takes `<base>`,
   mutates only the changed lines of its scope in a sandbox, and prints a line `mutation: COMPLETE`,
