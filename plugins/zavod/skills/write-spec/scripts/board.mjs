@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { A, G, R, T, arrow, esc, film, head, keys, node, page, pill, sep, setLabels } from '../../paper-diagram/paper.mjs';
+import { A, G, R, T, arrow, esc, film, head, keys, node, page, pill, sep, setLabels } from '../../interactive-diagram/paper/paper.mjs';
 
 const [input, output] = process.argv.slice(2);
 if (!input || !output) {
