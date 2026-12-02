@@ -1,0 +1,5 @@
+interface:
+  display_name: "Orchestrate (Orca)"
+  short_description: "Implement a spec as Orca child worktrees, one PR per ticket"
+policy:
+  allow_implicit_invocation: false
