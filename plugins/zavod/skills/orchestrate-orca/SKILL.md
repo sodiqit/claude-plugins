@@ -5,9 +5,7 @@ description: >-
   Implement a spec with its tickets as an Orca-supervised run: a feature worktree holds the coordinator,
   every ticket becomes a child worktree with its own supervised worker and its own PR into the feature
   branch, and each PR is merged only after an objective gate and an independent evaluator (with `--light`:
-  the gate alone, one code review per batch of tickets and one of the whole feature). Use it whenever
-  the user wants a spec or a set of tickets implemented "through Orca", "with child worktrees", "one PR per
-  ticket", or asks for orchestration inside Orca. A spec that is itself one ticket runs in the feature
+  the gate alone, one code review per batch of tickets and one of the whole feature). A spec that is itself one ticket runs in the feature
   worktree alone and opens one PR into the base branch. `/orchestrate-orca <spec> [--tickets <dir|issue>]
   [--parallel <n>] [--light] [--evaluator <agent>[:<model>][:<effort>]]
   [--reviewer <agent>[:<model>][:<effort>]] [--brain <agent>[:<model>][:<effort>]] [--resume]`.
@@ -551,8 +549,8 @@ without a rotation.
    boundaries the testing rule names (zero, one, maximum, around a threshold) where they exist; what the
    budget leaves is the evaluator's own — anything the diff makes it suspect, a mutation of a throwaway copy
    included. The search is not narrowed, the verdict is: whatever it finds is reported, and only a
-   **reproduced** or **proven architecture** finding costs a round. The evaluator invokes the
-   `zavod:architecture-review` skill itself in Change mode, at every depth that has an evaluator, re-probe
+   **reproduced** or **proven architecture** finding costs a round. The evaluator calls the
+   Skill tool with "zavod:architecture-review" itself, in Change mode, at every depth that has an evaluator, re-probe
    included: one short pass beside the probes, which stay the main work. Its depth is the profile's area-map `Evaluator` column, and the
    brief states it:
    - `mandatory` — the complete pass over the criteria and the testing rule's scenario list, in fifteen
@@ -562,7 +560,7 @@ without a rotation.
      continue;
    - `not needed`, or a ticket that only adds tests or docs and carries its own negative cases — no
      evaluator; the gate and the diff scan are the judgement. Production code shipped this way gets its
-     architecture check in the next review (batch or final), whose brief invokes `zavod:architecture-review`.
+     architecture check in the next review (batch or final), whose brief calls the Skill tool with "zavod:architecture-review".
 
    **A `BLOCKER` is a reproduction, not an opinion.** Each one carries commands someone else can paste —
    for wrong behaviour: the command, its output, the output the ticket promises; for a hole in the gate:
@@ -602,7 +600,7 @@ without a rotation.
    path. The verdict rules of both modes are in the evaluator brief.
 
    Round two and later re-probe the findings of the previous verdict and rule on the executor's disputes
-   (rework, below), and invoke `zavod:architecture-review` in Change mode with the previous architecture findings: each one is
+   (rework, below), and call the Skill tool with "zavod:architecture-review" in Change mode with the previous architecture findings: each one is
    judged again on the full repaired head, and the repair delta (the head the previous round judged
    ..`HEAD`) is checked for new ones, and the brief's `MUTATION` mode runs again on the repaired head. Nothing
    else: rows that were green stay green by construction, and
@@ -744,8 +742,8 @@ Record each finished step in `final` of `state.json`.
    more, and report the table as a finding against the profile.
 2. **Review** — three review workers in the feature worktree, started at once through Orca over
    `origin/<base>..HEAD` with the spec as the originating document, one per axis (`references/briefs.md`,
-   Review workers): **spec** and **standards** each invoke `zavod:code-review` for their one axis, **architecture**
-   invokes `zavod:architecture-review` in Change mode. Each brief names the rule files of the area map for the
+   Review workers): **spec** and **standards** each call the Skill tool with "zavod:code-review" for their one axis, **architecture**
+   calls it with "zavod:architecture-review" in Change mode. Each brief names the rule files of the area map for the
    paths of the range, and every `untested` line of `state.json`. Reports go to
    `reports/final-review-r1-<axis>.md`; the review is BLOCKERS when any of the three is, and a report is
    BLOCKERS only with a blocker or major finding: minor findings alone go into the final report. A confirmed

@@ -77,7 +77,7 @@ inputs, what is a pass; omit the section when there are none>
   the feature PR at Delivery. Without the slot, the first chunk PR answers it: `gh pr checks <n>` that
   reports no checks means chunk PRs have none.
 - `review` names the workflow that the spec and standards review workers invoke, `zavod:code-review` by
-  default; the architecture review worker invokes `zavod:architecture-review` in every case
+  default; the architecture review worker calls the Skill tool with "zavod:architecture-review" in every case
   (`references/briefs.md`).
 - `mutation` is `stryker <command>` or `manual`; no slot means `manual`. The command takes `<base>`,
   mutates only the changed lines of its scope in a sandbox, and prints a line `mutation: COMPLETE`,

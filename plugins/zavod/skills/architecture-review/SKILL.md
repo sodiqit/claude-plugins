@@ -28,9 +28,9 @@ repair) and the last round of a spec. Each names the mode in its brief. A review
 same findings by the same threshold ([Threshold](#threshold)); only the first line of the report differs,
 and the caller's brief sets it.
 
-This skill covers the Architecture axis only. It never invokes `zavod:code-review`: the caller runs
+This skill covers the Architecture axis only. It never calls the Skill tool with "zavod:code-review": the caller runs
 `zavod:code-review` once and this skill beside it. If the user asks you directly for a full code review and no
-caller does this, you are the caller: invoke `zavod:code-review` once, run the Change mode beside it, and join
+caller does this, you are the caller: call the Skill tool with "zavod:code-review" once, run the Change mode beside it, and join
 the reports.
 
 With previous findings, Change mode does two things. First, it rules on each previous finding against the
