@@ -14,7 +14,7 @@ A local copy of [Archify](https://github.com/tt-a1i/archify) with the paper hous
 
 `CLI` below stands for `bin/archify.mjs` in this skill's directory, as an absolute path: `${CLAUDE_SKILL_DIR}/bin/archify.mjs` (by default `~/.agents/skills/interactive-diagram/bin/archify.mjs`). Schema, example and reference paths in this file are relative to the same directory. The references write commands as `node bin/archify.mjs ...` or `node archify/bin/archify.mjs ...`; substitute the absolute path there too. Input and output paths on the command line resolve from your working directory.
 
-Give each new diagram its own folder `.archify/<type>-<slug>-<YYYYMMDD-HHMMSS>/` in the working directory (local time, chosen once), unless the user names another place. Keep `candidate.json` and `<slug>.html` there and reuse the folder for repairs; `meta.output` is relative to the working directory. In a git repository, check that `.archify/` is ignored; if no rule covers it, append `.archify/` to `.git/info/exclude`, which stays local and uncommitted.
+Give each new diagram its own folder `.archify/<type>-<slug>-<YYYYMMDD-HHMMSS>/` in the working directory (local time, chosen once), unless the user names another place. Keep `candidate.json` and `<slug>.html` there and reuse the folder for repairs; `meta.output` is relative to the working directory. In a git repository, check that `.archify/` is ignored; if no rule covers it, append `.archify/` to the exclude file that `git rev-parse --git-path info/exclude` prints (in a linked worktree `.git` is a file), which stays local and uncommitted.
 
 ## Authoring
 

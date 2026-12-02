@@ -46,7 +46,8 @@ the import fails, or the Artifact tool or the ArtifactData tool is unavailable, 
   A `fix` edge is a red dashed line, an edge of a non-`fix` item a violet dashed line, the rest solid. Archify
   routes the lines but cannot move boxes, so place them as its authoring defaults say: a hub with many edges as a
   wide bar, its targets directly below it, a shared target with gaps above it for the lines, and a source that
-  only feeds packages below them. Check the map with `archify visual-check` on the rendered candidate (the
+  only feeds packages below them. Check the map with
+  `node ~/.agents/skills/interactive-diagram/bin/archify.mjs visual-check` on the rendered candidate (the
   script prints its path). When Archify is missing or fails, the script falls back to its own paper map;
   `BOARD_MAP=paper` forces that map.
 - Top level: `lang` (`ru` or `en`), `title`, `spec` (the slug), `rev`, `modules`, `edges`, `items`.
