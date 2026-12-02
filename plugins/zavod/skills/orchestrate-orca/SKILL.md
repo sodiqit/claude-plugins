@@ -153,7 +153,7 @@ the areas the tickets touch) and take from them:
 
 - **gate** — the command that proves a branch fit to merge (its "Verification" or equivalent section);
 - **naming** — branch and worktree names, and the commit message rules;
-- **review** — the review workflow the rules name for a branch; `code-review` when they name none;
+- **review** — the review workflow the rules name for a branch; `zavod:code-review` when they name none;
 - **customs** — forbidden practices, sensitive areas, where scratch notes may live.
 
 Record them in `state.json` (`repo` object) so later sessions do not re-derive them. A fact neither the
@@ -551,7 +551,7 @@ without a rotation.
    budget leaves is the evaluator's own — anything the diff makes it suspect, a mutation of a throwaway copy
    included. The search is not narrowed, the verdict is: whatever it finds is reported, and only a
    **reproduced** or **proven architecture** finding costs a round. The evaluator invokes the
-   `architecture-review` skill itself in Change mode, at every depth that has an evaluator, re-probe
+   `zavod:architecture-review` skill itself in Change mode, at every depth that has an evaluator, re-probe
    included: one short pass beside the probes, which stay the main work. Its depth is the profile's area-map `Evaluator` column, and the
    brief states it:
    - `mandatory` — the complete pass over the criteria and the testing rule's scenario list, in fifteen
@@ -561,7 +561,7 @@ without a rotation.
      continue;
    - `not needed`, or a ticket that only adds tests or docs and carries its own negative cases — no
      evaluator; the gate and the diff scan are the judgement. Production code shipped this way gets its
-     architecture check in the next review (batch or final), whose brief invokes `architecture-review`.
+     architecture check in the next review (batch or final), whose brief invokes `zavod:architecture-review`.
 
    **A `BLOCKER` is a reproduction, not an opinion.** Each one carries commands someone else can paste —
    for wrong behaviour: the command, its output, the output the ticket promises; for a hole in the gate:
@@ -601,7 +601,7 @@ without a rotation.
    path. The verdict rules of both modes are in the evaluator brief.
 
    Round two and later re-probe the findings of the previous verdict and rule on the executor's disputes
-   (rework, below), and invoke `architecture-review` in Change mode with the previous architecture findings: each one is
+   (rework, below), and invoke `zavod:architecture-review` in Change mode with the previous architecture findings: each one is
    judged again on the full repaired head, and the repair delta (the head the previous round judged
    ..`HEAD`) is checked for new ones, and the brief's `MUTATION` mode runs again on the repaired head. Nothing
    else: rows that were green stay green by construction, and
@@ -743,8 +743,8 @@ Record each finished step in `final` of `state.json`.
    more, and report the table as a finding against the profile.
 2. **Review** — three review workers in the feature worktree, started at once through Orca over
    `origin/<base>..HEAD` with the spec as the originating document, one per axis (`references/briefs.md`,
-   Review workers): **spec** and **standards** each invoke `code-review` for their one axis, **architecture**
-   invokes `architecture-review` in Change mode. Each brief names the rule files of the area map for the
+   Review workers): **spec** and **standards** each invoke `zavod:code-review` for their one axis, **architecture**
+   invokes `zavod:architecture-review` in Change mode. Each brief names the rule files of the area map for the
    paths of the range, and every `untested` line of `state.json`. Reports go to
    `reports/final-review-r1-<axis>.md`; the review is BLOCKERS when any of the three is, and a report is
    BLOCKERS only with a blocker or major finding: minor findings alone go into the final report. A confirmed
@@ -766,8 +766,11 @@ Record each finished step in `final` of `state.json`.
    For `claude` the default pair is `opus` at `high`, and a part that the value names replaces it. For
    `codex` pass only what the value gives (An agent value, above): with neither part it runs on the model
    and the effort of the owner's Codex config, and a Claude model name means nothing to it. The brief is the
-   same text for both. `code-review` and `architecture-review` are installed for both agents; an agent
-   that cannot load one reads its `SKILL.md` under `~/.agents/skills/` and follows it.
+   same text for both. `zavod:code-review` and `zavod:architecture-review` ship in this plugin; an agent that
+   cannot load one (Codex) reads `${CLAUDE_SKILL_DIR}/../<skill>/SKILL.md` and follows it, with
+   CLAUDE_SKILL_DIR set to `${CLAUDE_SKILL_DIR}/../<skill>` in every shell that runs one of its scripts. When
+   the profile or the rules name another review workflow, its own instructions are the fallback of its axes
+   (`references/briefs.md`, Review workers).
 3. **Completeness** — the spec against the merged tickets: an item no ticket covers becomes a synthesized
    ticket and goes through the normal loop. Writing it in outside the loop is not allowed.
 4. **Summary** — once the range is final (the review's repair has landed, completeness added nothing), one
