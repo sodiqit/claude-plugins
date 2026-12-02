@@ -1,77 +1,60 @@
 # Orca commands for a retro run
 
-Read this before step 2. `ORCA` is the executable `orca skills get orchestration` ran from. Every start
-and list here carries `--environment local`. Specs are files (`--spec-file`), never inline text.
+Read this before step 2. `START` is `node <this skill>/scripts/start`; `ORCA` is the executable
+`orca skills get orchestration` ran from. `START` owns every start, every wait and the budgets: it
+creates the Run, starts workers in groups of 4 with the agent, model, effort and worktree of the hard-rules
+table, writes `briefs/<name>.receipt` and `.err` per worker, and keeps `<run dir>/workers.json`. Your
+part is filling briefs, running `START`, and handling the mail it shows you. Write every multi-line
+text to a file first (a brief, a `--body-file`); heredocs and inline loops stay out of a retro run.
 
-## One Run
-
-```sh
-ORCA orchestration run-create --environment local --objective "retro <mode>: <run dir>" --json
-```
-
-Keep the run id. Every `worker-start` below passes `--run <run id>`.
-
-## Readers (step 2)
-
-One shell command per group of up to 4, each with its own receipt and error file:
+## Starting
 
 ```sh
-d=<run dir>/briefs
-ORCA orchestration worker-start --environment local --run <run id> --spec-file "$d/01-claude.md" \
-  --task-title "retro · reader 01-claude" --worktree current \
-  --agent claude --model sonnet --effort medium --json >"$d/01-claude.receipt" 2>"$d/01-claude.err" & p1=$!
-# … one line per slice of the group …
-s=0; wait "$p1" || s=$?; echo "01 exit $s"
-for f in "$d"/*.receipt "$d"/*.err; do echo "== $f"; cat "$f"; done
+START readers <run dir>                # step 2: one reader per slice of plan.json
+START aggregator <run dir>             # step 3: writes <run dir>/routes.md, then starts the aggregator
+START fixers <run dir> <n> [<n>...]    # step 5: one fixer per repo of each approved item
 ```
 
-Record each `dispatchId`. A receipt with `ok: false` or a `failedStage` is a failed reader: follow its
-`nextCommands`, do not start it again, name it in the result. A missing receipt is an unknown outcome:
-`worker-list --environment local --run <run id> --json` before anything else.
-
-**Preflight, ~30 seconds after the last start:** `ORCA orchestration worker-read --dispatch <id> --json`
-for each reader. A screen stuck on a usage limit, a login or a trust prompt is a failed reader
-(`worker-stop --dispatch <id>`); do not answer the prompt for it.
+Each refuses to start anything when a brief is missing, unfilled, or does not match the plan, and
+prints why: fix the brief and run the same command again. It refuses a brief that already has a
+receipt: a worker is started once. A start that prints "start failed" or "unknown outcome" is a failed
+worker: `START wait` names it in the result; run the recovery commands in its receipt only if the
+owner asks, and never start it again.
 
 ## Waiting
 
-End the turn after the starts; Orca wakes you on each report. No polling, no `check --wait`. Before ending
-the turn, arm one reserve timer for the 20-minute budget:
-
 ```sh
-nohup bash -c 'sleep 1200; exec orca terminal send --terminal "$0" --text "RETRO BUDGET: go on with the reports that are in" --enter' "$ORCA_TERMINAL_HANDLE" >/dev/null 2>&1 &
+START wait <run dir> readers|aggregator|fixers
 ```
 
-On each wake handle every message:
+One call is one Orca wait (`orca orchestration check --wait`, at most 9 minutes): run it with a
+10-minute tool timeout (Claude Code Bash `timeout: 600000`). It prints the mail that arrived, then one
+line per worker (`done`, `running` or `failed`, with the reason) and one verdict:
 
-- `worker_done` — check the file it names. A reader report or a fixer report is complete when its
-  first line starts `STATUS:` and its last line is `=== END ===`; `summary.md` is complete when its
-  first line starts `# Retro` and its last line is `=== END ===`. Complete:
-  `worker-release --dispatch <id>`. Missing or cut: one `send --to dispatch:<id> --subject "report
-  missing" --body "write <path> now"`; a second miss is `failed (no report)`.
-- `question` — `reply --id <message id> --body "decide yourself, state the assumption in the report"`.
-- `escalation` with `payload.approval` — `deny --dispatch <id> --prompt <approval id> --reason
-  "read-only task"` for a reader or the aggregator.
-- `escalation` with `stopReason` — `finished`/`errored`/`needs-input`: one `send` asking for the report;
-  `exited`/`lost`: failed.
+- `WAIT AGAIN` — answer the mail below, then run the same command again.
+- `PHASE DONE` — every worker is done or failed: go to the next step.
+- `BUDGET OVER` — the budget (20 minutes from the last start for readers and the aggregator, 60 for
+  fixers) is spent: go on with the reports that are in. The workers still running are `timed out`;
+  they stay running (silence is not proof a worker stopped) and are named with their dispatch ids at the end.
 
-At `RETRO BUDGET`, go on with the reports that are in; the missing readers are `timed out`. Leave a
-timed-out worker running (silence is not proof it stopped) and name it with its dispatch id at the end.
+Both last verdicts store the result in `workers.json` (`phases.<phase>.result`: `done`, `failed`,
+`timedOut`, one line each, reason included). FAILED READERS in the aggregator brief is copied from it.
 
-## Aggregator (step 3)
+`START wait` handles the mechanical cases itself: it releases a worker whose report is in, reminds a
+worker that settled without a complete report once and fails it if the reminder brings nothing, and
+stops a worker parked on a usage limit, login or trust prompt. Your part is the two kinds of mail
+that need an answer:
 
-```sh
-ORCA orchestration worker-start --environment local --run <run id> --spec-file <run dir>/briefs/aggregator.md \
-  --task-title "retro · aggregator" --worktree current --agent claude --model opus --effort high --json
-```
+- `question` — `ORCA orchestration reply --id <message id> --body "decide yourself, state the
+  assumption in the report"`.
+- `escalation` with `payload.approval` from a reader or the aggregator — `ORCA orchestration deny
+  --dispatch <id> --prompt <approval id> --reason "read-only task"`. A fixer's approval goes to the
+  owner.
 
-Same wait, same timer (20 minutes).
-
-## Fixers (step 5)
-
-The commands are in [fixer-brief.md](fixer-brief.md), read at step 4 (which items get one) and step 5.
+Other mail (`worker_done`, an escalation with `stopReason`) needs no action: the next wait reads the
+worker's state.
 
 ## Cleanup
 
-`ORCA orchestration worker-list --environment local --run <run id> --terminal-state reclaimable --json`
-returns none before the last message.
+`ORCA orchestration worker-list --environment local --run <run id from workers.json> --terminal-state
+reclaimable --json` returns none before the last message.

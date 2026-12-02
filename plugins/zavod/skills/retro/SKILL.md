@@ -22,18 +22,22 @@ Every choice below is fixed so that nobody has to explain the run again.
 | coordinator | you, who ran `/retro` | — | 1 |
 | reader | Orca worker | `--agent claude --model sonnet --effort medium --worktree current` | exactly one per slice the slicer printed (1 in session mode, at most 10) |
 | aggregator | Orca worker | `--agent claude --model opus --effort high --worktree current` | 1 |
-| fixer | Orca worker | `--agent claude --model opus --effort medium --worktree new-child --repo <project>` | one per fix the owner approved |
+| fixer | Orca worker | `--agent claude --model opus --effort medium --worktree new-child --repo <repo>` | one per repo of each fix the owner approved |
+
+`scripts/start` holds this table and is the one way workers are started, waited on and budgeted: every
+start and every wait of a run is a `START` call (Flow).
 
 1. **You never read the logs.** Not a transcript, not a slice, not `state.json`. You run the slicer,
    write briefs, start workers, wait, show the summary, ask, start fixers. Reading the logs yourself is
    how a retro turns into a one-agent retro.
 2. **The slicer decides the reader count.** Start exactly the slices in `plan.json`: no more, no
    fewer, no merging, no splitting, no skipping a small one.
-3. **Models and efforts are the ones in the table.** No `--model` from habit, no "a quick one with haiku",
-   no codex reader. Workers do the work themselves: their briefs forbid subagents and Orca workers.
-4. **Nothing is applied without the owner's yes**, given in this chat to the top 5 shown.
+3. **Models and efforts are the ones in the table**, set by `scripts/start`. Readers and the
+   aggregator work alone: their briefs forbid subagents and Orca workers. A fixer starts only the Orca
+   workers its repository's review rules require.
+4. **Nothing is applied without the owner's yes**, given to the top 5 shown at step 4.
 5. **The run directory is the record:** `~/.retro/<YYYYMMDD-HHMM>-<mode>/` with `plan.json`,
-   `slices/`, `briefs/`, `reports/`, `summary.md`. The slicer creates it; nothing of the run is written
+   `slices/`, `briefs/`, `reports/`, `workers.json`, `routes.md`, `summary.md`, `ask.md`. The slicer creates it; nothing of the run is written
    inside a repository except by a fixer, in its own worktree.
 6. **Every brief starts with the line `RETRO-RUN: <run dir>`.** The slicer skips sessions that carry it,
    so a retro never reads its own workers next week.
@@ -52,12 +56,12 @@ Every choice below is fixed so that nobody has to explain the run again.
 
 ## Flow
 
-Orca's guides own the flags, mail and cleanup: run `orca skills get orchestration` once before step 2.
-Briefs are text for agents: before writing the first brief, call the Skill tool with "writing-for-agents"
-(in Codex: `$writing-for-agents`) and fill every brief by it. `summary.md` is for the owner and keeps the
-aggregator's format.
-The commands for starting, waiting and cleanup are in [references/orca.md](references/orca.md): read it
-before step 2. The fixer commands are in the fixer brief, read at step 4.
+`START` is `node <this skill>/scripts/start`. Orca's guide owns the mail rules: run
+`orca skills get orchestration` once before step 2. Briefs are text for agents: before writing the first
+brief, call the Skill tool with "writing-for-agents" (in Codex: `$writing-for-agents`) and fill every
+brief by it. `summary.md` is for the owner and keeps the aggregator's format. Read
+[references/orca.md](references/orca.md) before step 2: it says what each `START` verdict means and how
+to answer the mail a wait shows you.
 
 1. **Slice.** `node <this skill>/scripts/slice week [--since <date>]` or
    `node <this skill>/scripts/slice session [<id|path>]`. It prints the plan and writes
@@ -65,25 +69,35 @@ before step 2. The fixer commands are in the fixer brief, read at step 4.
    plus the `DROPPED:` lines as they are. A non-zero exit (including a failed redaction check) stops the run:
    show the error, start nothing.
 2. **Readers.** For each slice in `plan.json`, fill [references/reader-brief.md](references/reader-brief.md)
-   into `briefs/NN-<source>.md` (report path `reports/NN-<source>.md`). Start all readers in parallel
-   (groups of up to 4 per shell command), then wait. Budget: 20 minutes from the last start. A reader that
+   into `briefs/NN-<source>.md` (report path `reports/NN-<source>.md`). Then `START readers <run dir>`,
+   and `START wait <run dir> readers` until it prints `PHASE DONE` or `BUDGET OVER`. A reader that
    fails, stops or times out is named in the result with its reason; it is never silently skipped and never
    replaced by your own reading.
-3. **Aggregator.** Fill [references/aggregator-brief.md](references/aggregator-brief.md) with the paths
-   of the reports that arrived, the failed readers, and `previousSummaries` from `plan.json`; start it;
-   wait (budget 20 minutes). Its output is `<run dir>/summary.md`, in Russian.
-4. **Ask.** Read [references/fixer-brief.md](references/fixer-brief.md) ("Which items get a fixer").
-   Show the owner the "fix did not hold" lines and the top 5 of `summary.md` exactly as written, each
-   marked "фиксер" or "вручную", then ask which to apply (numbers, "all", or "none"). Stop the turn and
-   wait for the answer.
-5. **Fix.** For each approved "фиксер" item, fill the fixer brief and start one fixer in the repository
-   the fix belongs to (commands in the same file). When a fixer reports, append its `fix:` line to
-   `summary.md`; the next run reads it to tell a fix that held from one that did not.
-6. **Clean up.** Release every worker as soon as its report is read; a fixer's worktree is removed after
-   its PR is merged or abandoned (its own repo's rules decide). Before the last message,
+3. **Aggregator.** Fill [references/aggregator-brief.md](references/aggregator-brief.md) into
+   `briefs/aggregator.md` with the paths of the reports that arrived, the failed readers from
+   `workers.json`, and `previousSummaries` from `plan.json`. Then `START aggregator <run dir>` and
+   `START wait <run dir> aggregator` the same way. Its output is `<run dir>/summary.md`, in Russian.
+4. **Ask.** `START ask <run dir>` writes `<run dir>/ask.md`: the "fix did not hold" lines and the short
+   numbered line of each top-5 item, marked "[фиксер: <repos>]" or "[вручную]" from the aggregator's routing
+   ([references/fixer-brief.md](references/fixer-brief.md) says how). Ask the owner exactly that text,
+   which ends with the question:
+   - you are an Orca worker (your prompt has a preamble with Task and Dispatch IDs):
+     `START ask <run dir> --send --from <your handle from the preamble>`, which passes `ask.md` to
+     `orca orchestration ask`;
+   - otherwise: show the printed text in this chat.
+   Then stop the turn and wait for the answer (numbers, "all", or "none"). An empty top 5 asks
+   nothing, and "none" applies nothing: go to step 6.
+5. **Fix.** `START fixers <run dir> <approved numbers>` in one call, from the items `START ask` showed: one fixer per `репо` line of each
+   approved item, in that repo. It prints each item's "вручную" lines: they go to the owner in the last
+   message (`START` also keeps them in `workers.json`, `manual`). Then `START wait <run dir> fixers`. When a fixer reports, append its `fix:` line to
+   `summary.md` ([references/fixer-brief.md](references/fixer-brief.md), "Recording the outcome"); the
+   next run reads it to tell a fix that held from one that did not.
+6. **Clean up.** `START wait` releases every worker whose report is in. A fixer's worktree is removed
+   after its PR is merged or abandoned (its own repo's rules decide). Before the last message,
    `worker-list --run <run id> --terminal-state reclaimable` returns none.
 
 ## The last message
 
 In the owner's language, short: the run directory; readers N/N (name the failed ones); what was applied
-with PR links; what was dropped by the slicer (from the plan).
+with PR links and the reinstall commands from the fixer reports; the "вручную" changes left to the owner;
+the timed-out workers with their dispatch ids; what was dropped by the slicer (from the plan).
