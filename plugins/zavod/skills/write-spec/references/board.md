@@ -3,8 +3,9 @@
 The owner round runs on a published page: a map of the modules, one animated scenario per item, option buttons
 with their cost. The owner clicks; each decision lands in the artifact store, where you read it back.
 
-The script imports the drawing helpers of the `paper-diagram` skill from `~/.agents/skills/paper-diagram/`. If
-the import fails, or the Artifact tool or the ArtifactData tool is unavailable, run the round in the chat.
+The script imports the drawing helpers of the `interactive-diagram` skill's paper renderer from
+`~/.agents/skills/interactive-diagram/paper/`. If the import fails, or the Artifact tool or the ArtifactData
+tool is unavailable, run the round in the chat.
 
 ## Build
 

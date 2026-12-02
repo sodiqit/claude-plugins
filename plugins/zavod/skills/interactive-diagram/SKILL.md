@@ -1,12 +1,21 @@
 ---
 name: interactive-diagram
-description: "Build an explorable diagram as one standalone HTML file: the reader clicks a node to see what it is and what it touches, traces a route between two nodes, lights up everything upstream or downstream, filters by lens, searches, zooms, and exports PNG/SVG/WebM. Ten validated types: architecture, workflow, sequence, dataflow, lifecycle/state, ERD, class, tree, timeline, waterfall. Use this skill whenever the diagram is something to explore rather than read once: a map of a real codebase, service or infrastructure, a database schema, an API call chain, a pipeline, a request trace, anything with more than about a dozen nodes, and whenever the user says interactive, clickable, explorable, «интерактивная», «кликабельная», «карта системы», «схема БД», «как устроен этот репозиторий», or hands over Mermaid to turn into something better. Renders in the paper house style by default. For a small hand-composed sketch, a timed animation, a bug-path statechart or a money ledger, use paper-diagram instead."
+description: "Every diagram, graph, scheme or schematic, in the paper house style (warm paper, inked boxes, hatching, teal for new). Two renderers. Explorable HTML: click a node to see what it touches, trace a route, light up upstream or downstream, filter, search, zoom, export PNG/SVG/WebM; types: architecture, workflow, sequence, dataflow, lifecycle/state, ERD, class, tree, timeline, waterfall. Paper page: hand-composed sketches, beat-timed SVG animation, statecharts with bug paths, money ledgers and balance invariants, Mermaid as static SVG, blueprint and pstack looks. Use whenever the user asks for a diagram, scheme, graph, statechart or visual plan; a map of a codebase, service or infrastructure, a database schema, an API call chain, a pipeline or request trace, anything over a dozen nodes; when a skill emits a graph page; when the user says interactive, clickable, explorable, «схема», «интерактивная», «кликабельная», «карта системы», «схема БД», «как устроен этот репозиторий», or hands over Mermaid."
 license: Apache-2.0
 ---
 
 # Interactive diagram
 
-A local copy of [Archify](https://github.com/tt-a1i/archify) with the paper house style as its default look. You write a JSON candidate that states the nodes, relationships and meaning; the renderer lays it out, checks it in a real browser, and writes one self-contained HTML file with the viewer inside. You never write SVG or HTML by hand.
+One skill, two renderers, both in the paper house style. Pick the renderer first.
+
+## Pick the renderer
+
+Pick by what the reader does with the picture:
+
+- **Explorable HTML**, everything below this section. A local copy of [Archify](https://github.com/tt-a1i/archify) with the paper house style as its default look: you write a JSON candidate that states the nodes, relationships and meaning; the renderer lays it out, checks it in a real browser, and writes one self-contained HTML file with the viewer inside. You never write SVG or HTML by hand. Use it when the diagram is something to explore rather than read once. A map of a real codebase, service or infrastructure, a database schema, an API call chain, a pipeline, a request trace, anything with more than about a dozen nodes, a step-by-step scenario on an Architecture map, or a static SVG export of such a diagram for a README.
+- **Paper page**, [Paper renderer](references/paper-renderer.md): a picture read once, composed by hand with the helpers of `paper/paper.mjs`. A small sketch or visual plan (layers, phases, lanes with money arrows), a timed animation that plays once and stops on the still frame, a state machine drawn from a model with its bug paths (`statechart`), where money sits and why a balance invariant holds (`ledger`), Mermaid rendered to a static SVG through Pele (journeys, decision trees, timelines), and the `blueprint` and `pstack` looks. There you write a generator script that places the figures by hand. Read that file and follow it; the rest of this file does not apply to it.
+
+When a skill asks for a graph page without naming a renderer, use the paper page.
 
 `UPSTREAM.md` records the upstream commit and the local patches. Read it only when changing the skill itself.
 
