@@ -72,6 +72,8 @@ RULES:
   - git: `add`, `commit` and `push` on <child branch> only. No checkout, branch, rebase, worktree, merge.
   - every commit you make lands on the base branch as it is (no squash): one conventional line each, a
     commit per meaningful step, and the repository's commit rules for what one commit may contain.
+    Before your first commit, load the `technical-writing` skill with the Skill tool (in Codex, invoke
+    `$technical-writing`) and follow its rules for the commit and PR titles.
 
 DONE:
   1. `git -C <worktree> push -u origin <child branch>`.

@@ -9,6 +9,8 @@ metadata:
     url: "https://github.com/humanlayer/skills/blob/main/plugins/show-me/skills/show-me/SKILL.md"
 ---
 
+Before you write the PR body, load the `technical-writing` skill with the Skill tool (in Codex, invoke `$technical-writing`) and follow its rules for all prose in the body. The visuals stay as this file shows them.
+
 Use this template for writing the PR body:
 
 ```markdown

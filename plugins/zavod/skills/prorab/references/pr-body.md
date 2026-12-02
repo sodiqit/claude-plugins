@@ -3,6 +3,10 @@
 The coordinator builds the body at Delivery. The summary worker writes two of its blocks, `Summary` and
 `Merge danger`, from the diff. The coordinator writes the others from `state.json` and the reports.
 
+Before you write the body or the worker's two blocks, load the `technical-writing` skill with the Skill
+tool (in Codex, invoke `$technical-writing`) and follow its rules for all prose. The visuals stay as this
+file shows them.
+
 ## The whole body
 
 When the spec is a GitHub issue, the body opens with the closing lines, before every section: `Closes #<spec>`
