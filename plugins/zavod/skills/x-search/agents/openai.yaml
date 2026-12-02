@@ -1,0 +1,3 @@
+interface:
+  display_name: "X Search"
+  short_description: "Read X (Twitter) through your own twscrape session"

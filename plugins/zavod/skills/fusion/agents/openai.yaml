@@ -1,0 +1,3 @@
+interface:
+  display_name: "Fusion"
+  short_description: "Ask a panel of agents, compare their answers"
