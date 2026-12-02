@@ -1,0 +1,1153 @@
+#!/usr/bin/env node
+// retro slicer: turns agent logs into reader-sized, redacted slices and prints the plan.
+// No dependencies. Writes only inside the run directory it creates.
+//
+//   slice week [--since <YYYY-MM-DD|ISO>] [--root <dir>]
+//   slice session [<id|path|current>] [--root <dir>]
+//   slice --self-test
+//
+// Output: <root>/<YYYYMMDD-HHMM>-<mode>/{slices/NN-<source>.md, briefs/, reports/, plan.json}
+// and the plan on stdout. <root> defaults to ~/.retro.
+'use strict';
+const fs = require('fs');
+const path = require('path');
+const os = require('os');
+
+const HOME = os.homedir();
+const TOKENS_PER_SLICE = 100000;
+const CHARS_PER_TOKEN = 4;
+const SLICE_CHARS = TOKENS_PER_SLICE * CHARS_PER_TOKEN;
+const MAX_SLICES = 10;
+const MAX_ASSISTANT_CHARS = 700;
+const MAX_ARG_CHARS = 70;
+// A session whose brief starts with `RETRO-RUN: ` (RETRO_RE below) is a retro worker: its log quotes
+// other logs, so it is skipped.
+
+// ---------- redaction ----------
+
+const SECRET_KEY = '(?:api[_-]?key|apikey|secret|client[_-]?secret|token|access[_-]?token|refresh[_-]?token|auth[_-]?token|auth|ct0|passw(?:or)?d|pwd|private[_-]?key|priv[_-]?key|mnemonic|seed[_-]?phrase|cookie|session[_-]?key|bearer)';
+// Keys whose value is a secret whatever it looks like: a lowercase word or a quoted phrase included.
+const STRONG_KEY = '(?:passw(?:or)?d|client[_-]?secret|secret[_-]?key|private[_-]?key|priv[_-]?key|mnemonic|seed[_ -]?phrase)';
+const STRONG_QUOTED = new RegExp(`(["']?\\b[\\w-]*${STRONG_KEY}["']?\\s*[:=]\\s*)(["'])([^"'\\n]{4,}?)\\2`, 'gi');
+const STRONG_BARE = new RegExp(`(\\b[\\w-]*${STRONG_KEY}["']?\\s*[:=]\\s*)([^\\s"'\`,;)}\\]]{4,})`, 'gi');
+const isPlaceholder = (v) => /^(\[REDACTED|\$|<|\{\{|process\.env|os\.environ|env\.)/.test(v) || /^(true|false|null|none|undefined|required|optional|string|str|text|bool|boolean|\*+|x+|\.\.\.|…)$/i.test(v);
+
+const REDACTIONS = [
+  // PEM first: a key rule would eat `-----BEGIN` and leave the body.
+  [/-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z ]*PRIVATE KEY-----|$)/g, '[REDACTED:private-key]'],
+  [STRONG_QUOTED, (m, k, q, v) => (isPlaceholder(v) ? m : `${k}${q}[REDACTED]${q}`)],
+  [STRONG_BARE, (m, k, v) => (isPlaceholder(v) ? m : `${k}[REDACTED]`)],
+  [/\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{16,}/g, '[REDACTED:github]'],
+  [/\bgithub_pat_[A-Za-z0-9_]{20,}/g, '[REDACTED:github]'],
+  [/\bsk-[A-Za-z0-9_-]{12,}/g, '[REDACTED:sk]'],
+  [/\bxox[a-z]-[A-Za-z0-9-]{8,}/g, '[REDACTED:slack]'],
+  [/\bAKIA[0-9A-Z]{16}\b/g, '[REDACTED:aws]'],
+  [/\bAIza[0-9A-Za-z_-]{30,}/g, '[REDACTED:google]'],
+  [/\bglpat-[A-Za-z0-9_-]{16,}/g, '[REDACTED:gitlab]'],
+  [/\bnpm_[A-Za-z0-9]{30,}/g, '[REDACTED:npm]'],
+  [/\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}/g, '[REDACTED:jwt]'],
+  [/\b(Bearer|Basic)\s+[A-Za-z0-9._~+/=-]{12,}/gi, '$1 [REDACTED]'],
+  // key=value, key: value, "key": "value", --key value
+  [new RegExp(`(["']?\\b[\\w-]*${SECRET_KEY}["']?\\s*[:=]\\s*["']?)([^\\s"'\`,;)}\\]]{6,})`, 'gi'), (m, k, v) => (looksLikeSecretValue(v) ? `${k}[REDACTED]` : m)],
+  [new RegExp(`(--${SECRET_KEY}[\\w-]*[ =]["']?)([^\\s"'\`]{6,})`, 'gi'), (m, k, v) => (looksLikeSecretValue(v) ? `${k}[REDACTED]` : m)],
+  // long hex: private keys, cookies, hashes of secrets. 40-char git SHAs and shorter stay.
+  [/\b(?:0x)?[0-9a-fA-F]{48,}\b/g, '[REDACTED:hex]'],
+  // base64 / random-looking blobs
+  [/[A-Za-z0-9+/_=-]{32,}/g, (m) => (looksLikeBlob(m) ? '[REDACTED:blob]' : m)],
+];
+
+function looksLikeSecretValue(v) {
+  if (/^\[REDACTED/.test(v)) return false;
+  if (/^(true|false|null|none|undefined|required|optional|string|number|redacted)$/i.test(v)) return false;
+  if (/^\$\{?[A-Z_]+\}?$/.test(v)) return false; // $TOKEN, ${TOKEN}: a reference, not a value
+  if (/^\d{1,11}$/.test(v)) return false; // a count like max_tokens=8000
+  if (/^<[^>]*>?$/.test(v)) return false; // <token> placeholder
+  if (/^[a-z]+(?:[_-][a-z]+)*$/.test(v) && v.length < 24) return false; // a word like task_count
+  return /[0-9]/.test(v) || /[A-Z]/.test(v) || v.length >= 16;
+}
+
+function looksLikeBlob(s) {
+  if (/^0x[0-9a-fA-F]{40}$/.test(s)) return false; // a public EVM address, not a secret
+  // A path or a kebab name splits into short words; a blob keeps a long random segment.
+  return s.split(/[/_.-]+/).some((seg) => {
+    if (seg.length < 24) return false;
+    const d = (seg.match(/[0-9]/g) || []).length;
+    const u = (seg.match(/[A-Z]/g) || []).length;
+    const l = (seg.match(/[a-z]/g) || []).length;
+    return d >= 2 && u >= 2 && l >= 2;
+  });
+}
+
+function redact(text) {
+  let out = text;
+  for (const [re, rep] of REDACTIONS) out = out.replace(re, rep);
+  return out;
+}
+
+// Patterns a slice must never contain after redaction (used by --self-test and by the final check).
+const LEAK_CHECKS = [
+  /\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{16,}/,
+  /\bgithub_pat_[A-Za-z0-9_]{20,}/,
+  /\bsk-[A-Za-z0-9_-]{12,}/,
+  /\bxox[a-z]-[A-Za-z0-9-]{8,}/,
+  /\bAKIA[0-9A-Z]{16}\b/,
+  /\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}/,
+  /\b(?:0x)?[0-9a-fA-F]{48,}\b/,
+  /-----BEGIN [A-Z ]*PRIVATE KEY-----/,
+  // A strong key with a value left in place (the same rule as the redaction, so it never blocks a placeholder).
+  { test: (t) => [...t.matchAll(new RegExp(STRONG_BARE.source, 'gi'))].some((m) => !isPlaceholder(m[2])) },
+];
+
+// ---------- helpers ----------
+
+const tilde = (p) => (p.startsWith(HOME) ? '~' + p.slice(HOME.length) : p);
+const oneLine = (s, n) => {
+  const t = String(s).replace(/\s+/g, ' ').trim();
+  return t.length > n ? t.slice(0, n) + '…' : t;
+};
+const cap = (s, n) => (s.length > n ? s.slice(0, n) + ` […${s.length - n} chars cut]` : s);
+const tokens = (chars) => Math.round(chars / CHARS_PER_TOKEN);
+const kt = (chars) => `${Math.round(tokens(chars) / 1000)}k tok`;
+const stamp = (d) => d.toISOString().slice(0, 16).replace('T', ' ');
+
+function readLines(file) {
+  try {
+    return fs.readFileSync(file, 'utf8').split('\n');
+  } catch {
+    return [];
+  }
+}
+function mtime(file) {
+  try {
+    return fs.statSync(file).mtimeMs;
+  } catch {
+    return 0;
+  }
+}
+function ls(dir) {
+  try {
+    return fs.readdirSync(dir);
+  } catch {
+    return [];
+  }
+}
+function isDir(p) {
+  try {
+    return fs.statSync(p).isDirectory();
+  } catch {
+    return false;
+  }
+}
+
+// ---------- injected text ----------
+// Orca and Claude Code put text into user turns that the owner never typed: a bot persona (SOUL.md),
+// MEMORY.md dumps, `[Orca: …]` notes, agent mail, system reminders, task notifications, compaction
+// summaries. stripInjected() removes all of it before any cap, so the owner's own words (which come
+// after the injection) are kept whole. A turn that is only injection yields no OWNER line.
+
+const DROP_TAGS = 'system-reminder|task-notification|local-command-stdout|local-command-stderr|local-command-caveat|command-message|user-prompt-submit-hook|bash-stdout|bash-stderr';
+const DROP_TAG_RE = new RegExp(`<(${DROP_TAGS})>[\\s\\S]*?</\\1>`, 'g');
+const COMPACT_RE = /^(This session is being continued from a previous conversation|Summary:\s*\n?\s*1\. Primary Request)/;
+const WORKER_RE = /You are working inside Orca, a multi-agent IDE\.|You are a dispatched worker\./;
+// Bracketed notices that open an injected block. The block ends at the line that closes the bracket;
+// `<<< … >>>` data and `Added:` / `Removed:` lines right after it belong to it too.
+const NOTE_RE = /^\[(Orca[:\]]|Your MEMORY\.md |Your SOUL\.md |Your memory\/ |Payload: |To give this worker |This worker was started |Reply: |Agent mail\. )/;
+const SOUL_RE = /^\[Your SOUL\.md /;
+const MAIL_RE = /^─+ From: (.+?) \((?:[^()]*)\) \(([^()]+)\) ─+\s*$/;
+
+function stripInjected(raw) {
+  const res = { owner: '', mails: [], notices: [], compact: false, worker: false };
+  let t = String(raw || '');
+  if (COMPACT_RE.test(t.trimStart())) {
+    res.compact = true;
+    return res;
+  }
+  t = t.replace(DROP_TAG_RE, '');
+  // A slash command the owner typed stays as `/name args`.
+  t = t.replace(/<command-name>([\s\S]*?)<\/command-name>\s*(?:<command-args>([\s\S]*?)<\/command-args>)?/g, (m, n, args) => `${n.trim()}${args && args.trim() ? ' ' + args.trim() : ''}`);
+  t = t.replace(/<\/?command-[a-z]+>/g, '');
+  if (WORKER_RE.test(t)) {
+    res.worker = true;
+    // Keep the brief only: the preamble is the same for every worker.
+    const k = t.search(/===\s*TASK\s*===/);
+    t = k >= 0 ? t.slice(k).replace(/^===\s*TASK\s*===\s*/, '') : '';
+  }
+  t = t.replace(/This is how Claude Code surfaces messages[\s\S]*?turn\.\s*/g, '');
+  // Orca types this into a terminal for its own mail; the owner did not.
+  t = t.replace(/^\s*You have \d+ orchestration messages?\b[^\n]*Run `orca orchestration[^\n]*$/gm, '');
+  const lines = t.split('\n');
+  const keep = [];
+  let i = 0;
+  const skipData = () => {
+    // `<<< … >>>` blocks, `Added:` / `Removed:` / `Changed:` labels and blank lines after a notice.
+    while (i < lines.length) {
+      const l = lines[i].trim();
+      if (l === '' || /^(Added|Removed|Changed|Current text)(:.*)?$/.test(l)) i++;
+      else if (l === '<<<') {
+        while (i < lines.length && lines[i].trim() !== '>>>') i++;
+        i++;
+      } else break;
+    }
+  };
+  const closeBracket = () => {
+    // From the notice's first line to the line that ends with `]`.
+    while (i < lines.length && !/\]\s*$/.test(lines[i])) i++;
+    i++;
+  };
+  while (i < lines.length) {
+    const l = lines[i];
+    const mail = l.match(MAIL_RE);
+    if (mail) {
+      const subj = (lines[i + 1] || '').match(/^Subject: (.*)/);
+      res.mails.push(`MAIL: from ${mail[1].trim()} (${mail[2].trim()})${subj ? ' · ' + oneLine(subj[1], 160) : ''}`);
+      // The mail runs to its `[Agent mail. …]` footer, or to its closing rule, or to the end.
+      let j = i + 1;
+      let end = -1;
+      for (; j < lines.length; j++) {
+        if (/^\[Agent mail\. /.test(lines[j])) {
+          while (j < lines.length && !/\]\s*$/.test(lines[j])) j++;
+          end = j;
+          break;
+        }
+        if (MAIL_RE.test(lines[j])) break; // the next mail
+      }
+      if (end < 0) {
+        const rule = lines.slice(i + 1, j).findIndex((x) => /^─{8,}\s*$/.test(x));
+        end = rule >= 0 ? i + 1 + rule : j - 1;
+      }
+      i = end + 1;
+      skipData();
+      continue;
+    }
+    if (NOTE_RE.test(l)) {
+      const soul = SOUL_RE.test(l);
+      closeBracket();
+      skipData();
+      // A persona has no closing mark: it runs to the next notice (or mail, or the end).
+      if (soul) while (i < lines.length && !NOTE_RE.test(lines[i]) && !MAIL_RE.test(lines[i])) i++;
+      continue;
+    }
+    if (/^\[Request interrupted by user/.test(l)) {
+      res.notices.push('NOTICE: [Request interrupted by user]');
+      i++;
+      continue;
+    }
+    if ((lines[i + 1] || '').trim() === '<<<') {
+      // `<label>:` + `<<< … >>>`: quoted data an automation put in (idle items, chat lists).
+      i++;
+      skipData();
+      continue;
+    }
+    if (l.trim() === '<<<') {
+      skipData();
+      continue;
+    }
+    keep.push(l);
+    i++;
+  }
+  res.owner = keep.join('\n').replace(/\n{3,}/g, '\n\n').trim();
+  return res;
+}
+
+const MAX_OWNER_CHARS = 6000;
+
+function userEntries(raw) {
+  const r = stripInjected(raw);
+  if (r.compact) return { out: [], worker: false, brief: '' };
+  const out = [...r.notices, ...r.mails];
+  if (r.owner) out.push('OWNER: ' + cap(redact(r.owner), MAX_OWNER_CHARS));
+  return { out: out.map((x) => (x.startsWith('OWNER: ') ? x : redact(x))), worker: r.worker, brief: r.worker ? r.owner : '' };
+}
+
+function toolLine(name, arg) {
+  let a = arg;
+  if (a && typeof a === 'object') {
+    a = a.command ?? a.cmd ?? a.file_path ?? a.path ?? a.pattern ?? a.query ?? a.url ?? a.skill ?? a.description ?? a.prompt ?? JSON.stringify(a);
+  }
+  if (typeof a === 'string' && a.trim().startsWith('{')) {
+    try {
+      const o = JSON.parse(a);
+      a = o.cmd ?? o.command ?? o.path ?? JSON.stringify(o);
+    } catch {}
+  }
+  if (Array.isArray(a)) a = a.join(' ');
+  return `${name}(${oneLine(redact(String(a ?? '')), MAX_ARG_CHARS)})`;
+}
+
+// ---------- transcript parsers ----------
+// Each returns { file, startMs, endMs, cwd, kind, entries: [{line, ms, kind, text, name, err}], retro }
+// kind of a session: 'owner' (someone typed into it) or 'worker' (an Orca worker, a headless or exec run).
+// kind of an entry: owner | mail | notice | agent | tool. Text is redacted whole before any cap.
+
+const RETRO_RE = /^RETRO-RUN: /m;
+
+function pushEntry(s, i, ms, kind, text, extra) {
+  if (ms) {
+    s.startMs = Math.min(s.startMs, ms);
+    s.endMs = Math.max(s.endMs, ms);
+  }
+  const e = { line: i + 1, ms, kind, text, ...extra };
+  s.entries.push(e);
+  return e;
+}
+const kindOf = (t) => (t.startsWith('OWNER: ') ? 'owner' : t.startsWith('MAIL: ') ? 'mail' : 'notice');
+const errText = (v) => {
+  const t = typeof v === 'string' ? v : Array.isArray(v) ? v.map((b) => (b && (b.text || b.content)) || '').join(' ') : JSON.stringify(v ?? '');
+  return oneLine(redact(t), 160);
+};
+
+// A forked or branched session copies its parent's records with their original timestamps.
+// The key finds a record seen in another file, so each message is read once.
+const recordKey = (ms, raw) => (ms ? ms + ':' + raw.length + ':' + raw.slice(-200) : null);
+const firstSeen = (dedupe, key) => {
+  if (!dedupe || !key) return true;
+  if (dedupe.has(key)) return false;
+  dedupe.add(key);
+  return true;
+};
+
+function parseClaude(file, sinceMs, dedupe) {
+  const lines = readLines(file);
+  const s = { file, cwd: '', kind: 'owner', entries: [], retro: false, startMs: Infinity, endMs: 0 };
+  const calls = new Map();
+  let briefSeen = false;
+  lines.forEach((raw, i) => {
+    if (!raw || raw[0] !== '{') return;
+    let o;
+    try {
+      o = JSON.parse(raw);
+    } catch {
+      return;
+    }
+    if (o.entrypoint && /^sdk/.test(o.entrypoint)) s.kind = 'worker'; // claude -p / SDK: nobody typed
+    // A message typed while the agent works arrives as a queued_command attachment, not a user line.
+    const queued = o.type === 'attachment' && o.attachment && o.attachment.type === 'queued_command';
+    if (o.type !== 'user' && o.type !== 'assistant' && !queued) return;
+    if (o.isSidechain) return;
+    if (!s.cwd && o.cwd) s.cwd = o.cwd;
+    const c = queued ? o.attachment.prompt : o.message && o.message.content;
+    const ms = o.timestamp ? Date.parse(o.timestamp) : 0;
+    if (!firstSeen(dedupe, recordKey(ms, JSON.stringify(c ?? '')))) return;
+    const inWindow = !(sinceMs && ms && ms < sinceMs);
+    if (o.type === 'user' || queued) {
+      if (Array.isArray(c)) {
+        for (const b of c) {
+          if (b.type === 'tool_result' && b.is_error && calls.has(b.tool_use_id)) {
+            const e = calls.get(b.tool_use_id);
+            e.err = errText(b.content);
+          }
+        }
+      }
+      if (o.isMeta || o.isCompactSummary) return;
+      // Harness turns: background-task notices, plugin messages. Their text is not the owner's.
+      if (o.turnOrigin === 'task_notification' || o.turnOrigin === 'system' || o.promptSource === 'system') return;
+      const texts = typeof c === 'string' ? [c] : Array.isArray(c) ? c.filter((b) => b.type === 'text').map((b) => b.text || '') : [];
+      for (const t of texts) {
+        // Orca's chat-title helper: a headless call that quotes the owner's first request.
+        if (/^Name this chat from the user's first request\./.test(t)) s.titleHelper = true;
+        const u = userEntries(t);
+        // The retro marker and the worker preamble are checked before the window filter: a worker
+        // started before the window is still a worker.
+        if (u.worker) s.kind = 'worker';
+        if (u.worker && RETRO_RE.test(u.brief)) s.retro = true;
+        if (!inWindow) continue;
+        for (const x of u.out) {
+          const k = kindOf(x);
+          // In a worker, the first OWNER line is its brief, not the owner's words.
+          pushEntry(s, i, ms, k === 'owner' && s.kind === 'worker' && !briefSeen ? 'brief' : k, x);
+          if (k === 'owner' && s.kind === 'worker') briefSeen = true;
+        }
+      }
+    } else {
+      if (!inWindow || !Array.isArray(c)) return;
+      for (const b of c) {
+        if (b.type === 'text' && b.text && b.text.trim()) pushEntry(s, i, ms, 'agent', 'AGENT: ' + cap(redact(b.text.trim()), MAX_ASSISTANT_CHARS), { full: redact(b.text.trim()) });
+        else if (b.type === 'tool_use') calls.set(b.id, pushEntry(s, i, ms, 'tool', toolLine(b.name, b.input), { name: b.name }));
+        // thinking, tool results, images: dropped
+      }
+    }
+  });
+  return s;
+}
+
+const CODEX_NOISE = /^(<environment_context>|<user_instructions>|# AGENTS\.md instructions|<permissions|<INSTRUCTIONS>|<turn_aborted>|<user_shell_command>)/;
+const CODEX_FAIL = /^Script failed|(?:Exit code|exit_code"?|Process exited with code)\s*:?\s*[1-9]/;
+
+function parseCodex(file, sinceMs, dedupe) {
+  const lines = readLines(file);
+  const s = { file, cwd: '', kind: 'owner', entries: [], retro: false, startMs: Infinity, endMs: 0 };
+  const calls = new Map();
+  let briefSeen = false;
+  lines.forEach((raw, i) => {
+    if (!raw || raw[0] !== '{') return;
+    let o;
+    try {
+      o = JSON.parse(raw);
+    } catch {
+      return;
+    }
+    const p = o.payload || {};
+    if (o.type === 'session_meta') {
+      if (p.cwd) s.cwd = p.cwd;
+      // `codex exec` runs and subagent threads have no one typing into them.
+      if (p.originator === 'codex_exec' || p.source === 'exec' || (p.source && typeof p.source === 'object')) s.kind = 'worker';
+    }
+    if (o.type === 'turn_context' && p.cwd && !s.cwd) s.cwd = p.cwd;
+    if (o.type !== 'response_item') return;
+    const ms = o.timestamp ? Date.parse(o.timestamp) : 0;
+    if (!firstSeen(dedupe, recordKey(ms, JSON.stringify(p)))) return;
+    const inWindow = !(sinceMs && ms && ms < sinceMs);
+    if (p.type === 'message' && p.role === 'user') {
+      for (const b of p.content || []) {
+        if (b.type !== 'input_text' || !b.text || CODEX_NOISE.test(b.text.trimStart())) continue;
+        const u = userEntries(b.text);
+        if (u.worker) s.kind = 'worker';
+        if (u.worker && RETRO_RE.test(u.brief)) s.retro = true;
+        if (!s.retro && s.kind === 'worker' && !briefSeen && RETRO_RE.test(b.text)) s.retro = true;
+        if (!inWindow) continue;
+        for (const x of u.out) {
+          const k = kindOf(x);
+          pushEntry(s, i, ms, k === 'owner' && s.kind === 'worker' && !briefSeen ? 'brief' : k, x);
+          if (k === 'owner' && s.kind === 'worker') briefSeen = true;
+        }
+      }
+      return;
+    }
+    if (/_output$/.test(p.type || '') && calls.has(p.call_id)) {
+      const out = Array.isArray(p.output) ? p.output.map((b) => b.text || '').join('\n') : String(p.output ?? '');
+      if (CODEX_FAIL.test(out.slice(0, 400))) calls.get(p.call_id).err = errText(out.replace(/^Script failed\s*Wall time [^\n]*\n(Output:\n)?/, ''));
+      return;
+    }
+    if (!inWindow) return;
+    if (p.type === 'message' && p.role === 'assistant') {
+      for (const b of p.content || []) {
+        if (b.type === 'output_text' && b.text && b.text.trim()) pushEntry(s, i, ms, 'agent', 'AGENT: ' + cap(redact(b.text.trim()), MAX_ASSISTANT_CHARS), { full: redact(b.text.trim()) });
+      }
+    } else if (p.type === 'function_call') calls.set(p.call_id, pushEntry(s, i, ms, 'tool', toolLine(p.name, p.arguments), { name: p.name }));
+    else if (p.type === 'custom_tool_call') calls.set(p.call_id, pushEntry(s, i, ms, 'tool', toolLine(p.name, p.input), { name: p.name }));
+    else if (p.type === 'local_shell_call') calls.set(p.call_id, pushEntry(s, i, ms, 'tool', toolLine('shell', p.action && p.action.command), { name: 'shell' }));
+  });
+  return s;
+}
+
+// Codex and Claude Code logs are told apart by their records, not by where the file lives.
+function isCodexLog(file) {
+  for (const raw of readLines(file).slice(0, 20)) {
+    try {
+      const o = JSON.parse(raw);
+      if (o.type === 'session_meta' || o.type === 'response_item' || o.type === 'turn_context') return true;
+      if (o.type === 'user' || o.type === 'assistant' || o.sessionId) return false;
+    } catch {}
+  }
+  return file.includes(`${path.sep}.codex${path.sep}`);
+}
+
+// ---------- rendering ----------
+// Three views of a session:
+//   full   (session mode) every message, tool calls grouped TOOLS_PER_LINE to a line, failures marked;
+//   owner  (week, someone typed) every owner line whole, the agent text right before and after it,
+//          a run of tool calls as one count line, each failed call on its own line;
+//   worker (week, Orca worker or exec run) the first BRIEF_CHARS of the brief, mail, failed calls,
+//          review and retry lines, and the final report.
+
+const TOOLS_PER_LINE = 15;
+const PIECE_CHARS = SLICE_CHARS - 4000;
+const BRIEF_CHARS = 800;
+const ADJ_CHARS = 400;
+const OWNER_PIECE_CHARS = 60000; // small pieces pack tightly, so whole slices fill
+const REPORT_CHARS = 1500;
+const ROUND_RE = /\b(review(?:er|ed)?|round|retry|retried|re-?run|again|rework|fix(?:ed)? (?:the )?(?:finding|issue)s?)\b|ревью|раунд|повтор|снова|ещё раз/i;
+const failLine = (e) => `[L${e.line}] ✗ ${e.text} → ${e.err}`;
+
+function countLine(run) {
+  const by = new Map();
+  for (const e of run) by.set(e.name || '?', (by.get(e.name || '?') || 0) + 1);
+  const parts = [...by].sort((a, b) => b[1] - a[1]).map(([n, k]) => `${n}×${k}`);
+  const span = run.length > 1 ? `L${run[0].line}–L${run[run.length - 1].line}` : `L${run[0].line}`;
+  return `[L${run[0].line}] TOOLS: ${run.length} call${run.length > 1 ? 's' : ''} (${span}): ${parts.join(', ')}`;
+}
+
+function sessionRecords(s, view, seen) {
+  const E = s.entries;
+  const out = [];
+  const push = (e, text) => out.push({ ms: e.ms, text, owner: e.kind === 'owner' ? 1 : 0 });
+  const dedupe = (e) => {
+    let text = e.text;
+    if (seen && e.kind === 'owner' && text.length > 400) {
+      const first = seen.get(text);
+      if (first) text = `OWNER: [same text as ${first}]`;
+      else seen.set(text, `${tilde(s.file)}:${e.line}`);
+    }
+    return `[L${e.line}] ${text}`;
+  };
+  if (view === 'full') {
+    let tools = [];
+    const flush = () => {
+      if (!tools.length) return;
+      out.push({ ms: tools[tools.length - 1].ms, text: `[L${tools[0].line}] TOOLS: ` + tools.map((e, i) => (i ? `L${e.line} ` : '') + e.text + (e.err ? ` ✗ ${e.err}` : '')).join(' · '), owner: 0 });
+      tools = [];
+    };
+    for (const e of E) {
+      if (e.kind === 'tool') {
+        tools.push(e);
+        if (tools.length >= TOOLS_PER_LINE) flush();
+        continue;
+      }
+      flush();
+      push(e, dedupe(e));
+    }
+    flush();
+    return out;
+  }
+  if (view === 'owner') {
+    // Agent text adjacent to an owner line: the last one before it and the first one after it.
+    const keepAgent = new Set();
+    E.forEach((e, k) => {
+      if (e.kind !== 'owner') return;
+      for (let j = k - 1; j >= 0 && E[j].kind !== 'owner'; j--) if (E[j].kind === 'agent') { keepAgent.add(j); break; }
+      for (let j = k + 1; j < E.length && E[j].kind !== 'owner'; j++) if (E[j].kind === 'agent') { keepAgent.add(j); break; }
+    });
+    let run = [];
+    const flush = () => {
+      if (run.length) out.push({ ms: run[run.length - 1].ms, text: countLine(run), owner: 0 });
+      run = [];
+    };
+    E.forEach((e, k) => {
+      if (e.kind === 'tool') {
+        if (e.err) {
+          flush();
+          out.push({ ms: e.ms, text: failLine(e), owner: 0 });
+        } else run.push(e);
+        return;
+      }
+      if (e.kind === 'agent' && !keepAgent.has(k)) return;
+      flush();
+      if (e.kind === 'agent') {
+        // The owner answers the end of the message before, and the message after answers the start.
+        const full = e.full || e.text.slice(7);
+        const before = k + 1 < E.length && E.slice(k + 1).find((x) => x.kind !== 'tool' && x.kind !== 'agent')?.kind === 'owner';
+        const t = full.length <= ADJ_CHARS ? full : before ? '…' + full.slice(-ADJ_CHARS) : full.slice(0, ADJ_CHARS) + '…';
+        return push(e, `[L${e.line}] AGENT: ${t}`);
+      }
+      push(e, dedupe(e));
+    });
+    flush();
+    return out;
+  }
+  // worker
+  const lastAgent = E.reduce((n, e, k) => (e.kind === 'agent' ? k : n), -1);
+  E.forEach((e, k) => {
+    if (e.kind === 'brief') out.push({ ms: e.ms, text: `[L${e.line}] BRIEF: ${cap(e.text.replace(/^OWNER: /, ''), BRIEF_CHARS)}`, owner: 0 });
+    else if (e.kind === 'mail' || e.kind === 'notice' || e.kind === 'owner') out.push({ ms: e.ms, text: `[L${e.line}] ${e.kind === 'owner' ? 'MAIL: ' + oneLine(e.text.slice(7), 300) : e.text}`, owner: 0 });
+    else if (e.kind === 'tool' && e.err) out.push({ ms: e.ms, text: failLine(e), owner: 0 });
+    else if (e.kind === 'agent' && k === lastAgent) out.push({ ms: e.ms, text: `[L${e.line}] REPORT: ${cap(e.full || e.text.slice(7), REPORT_CHARS)}`, owner: 0 });
+    else if (e.kind === 'agent' && ROUND_RE.test(e.text)) out.push({ ms: e.ms, text: `[L${e.line}] AGENT: ${oneLine(e.text.slice(7), 300)}`, owner: 0 });
+  });
+  return out;
+}
+
+// Renders a session as pieces of at most pieceChars, each with its own `## <file>` header and whole
+// `[L<n>]` records, so every piece stands alone for citation. Returns [{ms, minMs, text, owners}].
+function renderSession(s, seen, pieceChars = PIECE_CHARS, view = 'full') {
+  const records = sessionRecords(s, view, seen);
+  let last = 0;
+  for (const r of records) r.ms = r.ms || last, (last = r.ms);
+  const groups = [];
+  let cur = [];
+  let size = 0;
+  for (const r of records) {
+    const t = r.text.length > pieceChars ? r.text.slice(0, pieceChars) + ' […cut]' : r.text;
+    if (cur.length && size + t.length + 1 > pieceChars) {
+      groups.push(cur);
+      cur = [];
+      size = 0;
+    }
+    cur.push({ ...r, text: t });
+    size += t.length + 1;
+  }
+  if (cur.length) groups.push(cur);
+  return groups.map((g, k) => {
+    const ms = Math.max(...g.map((r) => r.ms || 0));
+    const minMs = Math.min(...g.map((r) => r.ms || Infinity));
+    const part = groups.length > 1 ? ` (part ${k + 1}/${groups.length})` : '';
+    const head = `## ${tilde(s.file)}${part}\n${view === 'worker' ? 'worker · ' : ''}cwd: ${tilde(s.cwd || '?')} · ${minMs < Infinity ? stamp(new Date(minMs)) : '?'} → ${ms ? stamp(new Date(ms)) : '?'}\n`;
+    const text = head + '\n' + g.map((r) => r.text).join('\n') + '\n';
+    return { ms, minMs, text, owners: g.reduce((n, r) => n + r.owner, 0) };
+  });
+}
+
+// ---------- structured sources ----------
+
+// An entry may be a string or an object: search its longest string field, print it as JSON.
+const needleOf = (v) => (typeof v === 'string' ? v : v && typeof v === 'object' ? Object.values(v).filter((x) => typeof x === 'string').sort((a, b) => b.length - a.length)[0] : String(v ?? ''));
+const show = (v) => (typeof v === 'string' ? v : JSON.stringify(v));
+const arr = (x) => (Array.isArray(x) ? x : x && typeof x === 'object' ? Object.values(x) : []);
+
+// The line of state.json that holds a value: the value is searched JSON-escaped, as long as possible,
+// so two lessons that share a prefix get their own lines. 0 when not found (the slice says so).
+function findLine(rawLines, needle) {
+  if (needle == null || needle === '') return 0;
+  const utf = JSON.stringify(String(needle)).slice(1, -1);
+  // Python's json.dump writes non-ASCII as \uXXXX; try that spelling too.
+  const ascii = utf.replace(/[\u007f-\uffff]/g, (c) => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0'));
+  for (const esc of [utf, ascii]) {
+    for (const len of [esc.length, 200, 80]) {
+      const n = esc.slice(0, len);
+      const hits = rawLines.reduce((acc, l, i) => (l.includes(n) ? acc.concat(i + 1) : acc), []);
+      if (hits.length === 1 || (hits.length && len === esc.length)) return hits[0];
+    }
+  }
+  return 0;
+}
+
+function prorabRuns(sinceMs) {
+  const root = path.join(HOME, '.prorab');
+  const runs = [];
+  for (const repo of ls(root)) {
+    const rdir = path.join(root, repo);
+    if (!isDir(rdir)) continue;
+    for (const br of ls(rdir)) {
+      const dir = path.join(rdir, br);
+      const state = path.join(dir, 'state.json');
+      if (!fs.existsSync(state)) continue;
+      const reports = ls(path.join(dir, 'reports'))
+        .map((f) => path.join(dir, 'reports', f))
+        .filter((f) => mtime(f) >= sinceMs);
+      const m = mtime(state);
+      if (m < sinceMs && !reports.length) continue;
+      runs.push({ dir, state, reports, ms: Math.max(m, ...reports.map(mtime)) });
+    }
+  }
+  return runs.sort((a, b) => b.ms - a.ms);
+}
+
+function renderProrab(run, sinceMs) {
+  const raw = fs.readFileSync(run.state, 'utf8');
+  const rawLines = raw.split('\n');
+  let st;
+  try {
+    st = JSON.parse(raw);
+  } catch {
+    return { ms: run.ms, text: `## ${tilde(run.state)}\n(state.json does not parse)\n` };
+  }
+  const at = (field, i, v) => {
+    const ln = findLine(rawLines, needleOf(v));
+    return `${tilde(run.state)}${ln ? ':' + ln : ' (line not found)'} ${field}[${i}]`;
+  };
+  const out = [`## ${tilde(run.state)}`, `status: ${st.status ?? '?'} · phase: ${st.phase ?? '?'} · started ${st.started_at ?? '?'} · finished ${st.finished_at ?? '-'} · rotations ${st.rotations ?? 0}`];
+  const lessons = arr(st.lessons).map((l, i) => ({ l, i }));
+  lessons.sort((a, b) => Number(/^carried/i.test(show(b.l))) - Number(/^carried/i.test(show(a.l))));
+  if (lessons.length) {
+    out.push('', '### lessons (carried first)');
+    for (const { l, i } of lessons) out.push(`- [${at('lessons', i, l)}] ${cap(redact(show(l)), 600)}`);
+  }
+  const owner = arr(st.owner).map((l, i) => ({ l, i }));
+  if (owner.length) {
+    out.push('', '### owner instructions');
+    for (const { l, i } of owner) {
+      const d = Date.parse(typeof l === 'string' ? l.slice(0, 25) : (l && (l.at || l.ts || l.time)) || '');
+      if (d && d < sinceMs) continue;
+      out.push(`- [${at('owner', i, l)}] ${cap(redact(show(l)), 800)}`);
+    }
+  }
+  if (arr(st.deviations).length) {
+    out.push('', '### deviations');
+    arr(st.deviations).forEach((d, i) => out.push(`- [${at('deviations', i, d)}] ${cap(redact(JSON.stringify(d)), 500)}`));
+  }
+  const hard = arr(st.tickets).filter((t) => (t.rounds || 0) >= 3 || t.status === 'blocked' || arr(t.notes).some((n) => /BLOCKER|rework|r[3-9]:/i.test(n)));
+  if (hard.length) {
+    out.push('', '### tickets with 3+ rounds, blocked, or blockers');
+    for (const t of hard) {
+      const ln = findLine(rawLines, t.title) || findLine(rawLines, t.goal);
+      out.push(`- [${tilde(run.state)}${ln ? ':' + ln : ''} (ticket ${t.id})] ${oneLine(t.title || '', 120)} · status ${t.status} · rounds ${t.rounds ?? 0}`);
+      for (const n of arr(t.notes).slice(-6)) {
+        const nl = findLine(rawLines, needleOf(n));
+        out.push(`  - [${tilde(run.state)}${nl ? ':' + nl : ' (line not found)'}] ${cap(redact(show(n)), 300)}`);
+      }
+    }
+  }
+  const reviewRounds = arr(st.final && st.final.reviews);
+  if (reviewRounds.length) out.push('', `### final reviews: ${reviewRounds.length}`, ...reviewRounds.map((r) => { const rl = findLine(rawLines, needleOf(r)); return `- [${tilde(run.state)}${rl ? ':' + rl : ' (line not found)'}] ${cap(redact(show(r)), 200)}`; }));
+  if (run.reports.length) {
+    out.push('', '### reports changed in the window (name · first line)');
+    for (const f of run.reports.sort()) {
+      const first = readLines(f)[0] || '';
+      out.push(`- ${tilde(f)}:1 · ${oneLine(first, 120)}`);
+    }
+  }
+  return { ms: run.ms, text: out.join('\n') + '\n' };
+}
+
+function kowalskiItems(sinceMs) {
+  const root = process.env.RETRO_PMKIT || path.join(HOME, 'projects', 'pm-kit');
+  const items = [];
+  for (const proj of ls(path.join(root, 'projects'))) {
+    const ledger = path.join(root, 'projects', proj, 'retro', 'ledger.jsonl');
+    const lines = readLines(ledger);
+    const kept = [];
+    lines.forEach((l, i) => {
+      if (!l.trim()) return;
+      let ms = 0;
+      try {
+        const o = JSON.parse(l);
+        ms = Date.parse(o.ts || o.at || o.time || o.timestamp || o.date || '') || 0;
+      } catch {}
+      if (ms && ms < sinceMs) return;
+      if (!ms && mtime(ledger) < sinceMs) return;
+      kept.push(`- [${tilde(ledger)}:${i + 1}] ${cap(redact(l), 500)}`);
+    });
+    if (kept.length) items.push({ ms: mtime(ledger), text: `## ${tilde(ledger)}\n${kept.join('\n')}\n` });
+    const ldir = path.join(root, 'projects', proj, 'learned');
+    for (const f of ls(ldir).filter((f) => f.endsWith('.md'))) {
+      const p = path.join(ldir, f);
+      if (mtime(p) < sinceMs) continue;
+      const body = readLines(p).map((l, i) => `${i + 1}: ${l}`).join('\n');
+      items.push({ ms: mtime(p), text: `## ${tilde(p)}\n${cap(redact(body), 6000)}\n` });
+    }
+  }
+  return items;
+}
+
+function memoryItems(sinceMs) {
+  const root = path.join(HOME, '.orca', 'bots');
+  const items = [];
+  for (const bot of ls(root)) {
+    const f = path.join(root, bot, 'MEMORY.md');
+    const lines = readLines(f);
+    if (!lines.length) continue;
+    const kept = [];
+    lines.forEach((l, i) => {
+      const m = l.match(/^\s*-\s*(\d{4}-\d{2}-\d{2})/);
+      if (!m) return;
+      if (Date.parse(m[1] + 'T23:59:59Z') < sinceMs) return;
+      kept.push(`- [${tilde(f)}:${i + 1}] ${cap(redact(l.replace(/^\s*-\s*/, '')), 600)}`);
+    });
+    if (kept.length) items.push({ ms: mtime(f), text: `## ${tilde(f)}\n${kept.join('\n')}\n` });
+  }
+  return items;
+}
+
+// ---------- discovery ----------
+
+function claudeFiles(sinceMs, excluded) {
+  const root = path.join(HOME, '.claude', 'projects');
+  const files = [];
+  for (const proj of ls(root)) {
+    const dir = path.join(root, proj);
+    for (const f of ls(dir)) {
+      if (!f.endsWith('.jsonl')) continue;
+      const p = path.join(dir, f);
+      if (mtime(p) < sinceMs) continue;
+      // Temp-dir projects are eval harnesses and probes, not work.
+      if (/^-private-|^-tmp-|^-var-folders-/.test(proj)) {
+        excluded.temp++;
+        continue;
+      }
+      files.push(p);
+    }
+  }
+  return files;
+}
+
+function codexFiles(sinceMs) {
+  const root = path.join(HOME, '.codex', 'sessions');
+  const files = [];
+  const walk = (d, depth) => {
+    for (const f of ls(d)) {
+      const p = path.join(d, f);
+      if (depth < 3 && isDir(p)) walk(p, depth + 1);
+      else if (f.endsWith('.jsonl') && mtime(p) >= sinceMs) files.push(p);
+    }
+  };
+  walk(root, 0);
+  return files;
+}
+
+function resolveSession(arg) {
+  let id = arg;
+  if (!id || id === 'current') id = process.env.CLAUDE_CODE_SESSION_ID || process.env.CODEX_THREAD_ID || process.env.CODEX_SESSION_ID;
+  if (!id) die('session mode: no session given and no CLAUDE_CODE_SESSION_ID / CODEX_THREAD_ID in the environment; pass an id or a path');
+  if (fs.existsSync(id)) return path.resolve(id);
+  const croot = path.join(HOME, '.claude', 'projects');
+  for (const proj of ls(croot)) {
+    const p = path.join(croot, proj, `${id}.jsonl`);
+    if (fs.existsSync(p)) return p;
+  }
+  const hits = codexFiles(0).filter((f) => path.basename(f).includes(id));
+  if (hits.length === 1) return hits[0];
+  if (hits.length > 1) die(`session mode: id ${id} matches ${hits.length} Codex sessions; pass the path`);
+  die(`session mode: no session file for ${id}`);
+}
+
+// ---------- packing ----------
+
+// Split rendered units (newest first) into chunks of at most SLICE_CHARS. A unit larger than a chunk is
+// cut at entry boundaries; the newest part stays in the earlier chunk.
+function pack(units) {
+  // Every unit is at most PIECE_CHARS, so a unit never has to be cut here: it starts a new chunk instead.
+  const chunks = [];
+  let cur = null;
+  for (const u of units) {
+    if (!cur || cur.chars + u.text.length > SLICE_CHARS) {
+      if (cur) chunks.push(cur);
+      cur = { parts: [], chars: 0, newest: 0, oldest: Infinity, units: 0, owners: 0 };
+    }
+    cur.owners += u.owners || 0;
+    cur.parts.push(u.text);
+    cur.chars += u.text.length;
+    cur.units++;
+    cur.newest = Math.max(cur.newest, u.ms || 0);
+    cur.oldest = Math.min(cur.oldest, u.minMs || u.ms || Infinity);
+  }
+  if (cur) chunks.push(cur);
+  return chunks;
+}
+
+// A structured unit (one prorab run, one ledger) longer than a piece is split on line boundaries, and
+// every part repeats its `## <file>` header.
+function splitUnit(u) {
+  if (u.text.length <= PIECE_CHARS) return [u];
+  const lines = u.text.split('\n');
+  const header = lines[0];
+  const out = [];
+  let cur = [];
+  let size = 0;
+  for (const l0 of lines.slice(1)) {
+    const l = l0.length > PIECE_CHARS / 2 ? l0.slice(0, PIECE_CHARS / 2) + ' […cut]' : l0;
+    if (cur.length && size + l.length + 1 > PIECE_CHARS - header.length - 20) {
+      out.push(cur);
+      cur = [];
+      size = 0;
+    }
+    cur.push(l);
+    size += l.length + 1;
+  }
+  if (cur.length) out.push(cur);
+  return out.map((c, k) => ({ ms: u.ms, minMs: u.ms, text: `${header} (part ${k + 1}/${out.length})\n${c.join('\n')}\n` }));
+}
+
+// Sessions are ordered by their newest message; a long session's pieces are ordered the same way, so
+// its newest piece is kept before its oldest one. Owner sessions and worker sessions are rendered with
+// their own view and returned apart: owner sessions fill the slices first.
+// An automation (a scheduled bot run) sends the same long prompt to a new session each time.
+// Nobody typed it, so such a session is read as a worker run.
+const AUTOMATION_MIN_RUNS = 3;
+const AUTOMATION_MIN_CHARS = 60;
+function markAutomations(sessions) {
+  const first = (s) => {
+    const e = s.entries.find((x) => x.kind === 'owner');
+    return e && e.text.length >= AUTOMATION_MIN_CHARS + 7 ? e : null;
+  };
+  // The prompt's opening is fixed; its tail often carries the run's data.
+  const key = (e) => e.text.slice(0, AUTOMATION_MIN_CHARS + 7);
+  const runs = new Map();
+  for (const s of sessions) {
+    const e = s.kind === 'owner' && first(s);
+    if (e) runs.set(key(e), (runs.get(key(e)) || 0) + 1);
+  }
+  for (const s of sessions) {
+    const e = s.kind === 'owner' && first(s);
+    if (e && runs.get(key(e)) >= AUTOMATION_MIN_RUNS) {
+      s.kind = 'worker';
+      e.kind = 'brief';
+    }
+  }
+}
+
+function sessionUnits(files, parser, sinceMs, excluded, dedupe) {
+  const res = { owner: [], worker: [], ownerMsgs: 0 };
+  const seen = new Map();
+  // Newest first, so a repeated text is written in full in the material that is kept.
+  files = [...files].sort((a, b) => mtime(b) - mtime(a));
+  const sessions = files.map((f) => parser(f, sinceMs, dedupe));
+  markAutomations(sessions);
+  for (const s of sessions) {
+    if (s.retro) {
+      excluded.retro++;
+      continue;
+    }
+    if (s.titleHelper) {
+      excluded.titles = (excluded.titles || 0) + 1;
+      continue;
+    }
+    if (!s.entries.length) {
+      excluded.empty++;
+      continue;
+    }
+    const view = s.kind === 'worker' ? 'worker' : 'owner';
+    if (view === 'owner') res.ownerMsgs += s.entries.filter((e) => e.kind === 'owner').length;
+    for (const p of renderSession(s, seen, view === 'owner' ? OWNER_PIECE_CHARS : PIECE_CHARS, view)) res[view].push({ ms: p.ms, minMs: p.minMs, owners: p.owners, text: redact(p.text) });
+  }
+  res.owner.sort((a, b) => b.ms - a.ms);
+  res.worker.sort((a, b) => b.ms - a.ms);
+  return res;
+}
+
+// ---------- main ----------
+
+function die(msg) {
+  process.stderr.write(`slice: ${msg}\n`);
+  process.exit(2);
+}
+
+function parseArgs(argv) {
+  const a = { mode: argv[0], rest: [], since: null, root: path.join(HOME, '.retro') };
+  for (let i = 1; i < argv.length; i++) {
+    if (argv[i] === '--since') a.since = argv[++i];
+    else if (argv[i] === '--root') a.root = path.resolve(argv[++i]);
+    else a.rest.push(argv[i]);
+  }
+  return a;
+}
+
+function selfTest() {
+  const cases = [
+    'token ghp_' + 'A1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p6Q7r8',
+    'export ANTHROPIC_API_KEY=sk-ant-' + 'api03-AbCdEf123456GhIjKl789',
+    'slack xoxb-' + '1234567890-abcdefghij',
+    '{"auth_token": "' + 'a'.repeat(20) + '1B2c3D", "ct0": "' + 'f'.repeat(160) + '"}',
+    'cookie ct0=' + '0123456789abcdef'.repeat(4),
+    'PRIVATE_KEY=0x' + '4c0883a69102937d6231471b5dbb6204fe5129617082792ae468d01a3f362318',
+    'blob ' + 'QmFzZTY0SGVyZUlzQUxvbmdCbG9iT2ZSYW5kb21EYXRhMTIzNDU2Nzg5MA==',
+    'auth: Bearer ' + 'abc.DEF123ghi456JKL789mno',
+    'db password=' + 'orchard',
+    '{"mnemonic": "' + 'apple banana cherry delta echo fox' + '"}',
+    'PRIVATE_KEY=-----BEGIN PRIVATE KEY-----\n' + 'MIIEvQIBADANBgkqhkiG9w0BAQEFAASC' + '\n-----END PRIVATE KEY-----',
+    // a prorab lesson cut at 600 chars inside a quoted mnemonic: redact before the cut
+    cap(redact('x'.repeat(560) + ' {"mnemonic": "' + 'apple banana cherry delta echo fox golf hotel' + '"}'), 600),
+  ];
+  const keep = [
+    'commit 9e443e9a1b2c3d4e5f60718293a4b5c6d7e8f901 is fine',
+    '/Users/sodiqit/orca/workspaces/claude-code-setup/alewife/plugins/zavod/skills/retro/SKILL.md',
+    'orca_session_id:baa9db8d-60db-42b7-8b5b-c23d3eb939ad',
+    'token_count is a field; --task-id task_c6a9c1c7dccb',
+    'contract 0xb5993Db4a5c3Aa6e2E4a1f0C9bD2e8F7a6B5c4D3 on bnb',
+    'password: required; PRIVATE_KEY=$DEPLOYER_KEY',
+  ];
+  let fail = 0;
+  for (const c of cases) {
+    const r = redact(c);
+    const leaked = LEAK_CHECKS.some((re) => re.test(r)) || /A1b2C3d4|AbCdEf123456|1234567890-abc|1B2c3D|0123456789abcdef0123|4c0883a6|QmFzZTY0|DEF123ghi|orchard|banana cherry|MIIEvQIBADAN/.test(r);
+    if (leaked) {
+      fail++;
+      console.log('LEAK  ', c, '→', r);
+    } else console.log('ok    ', r);
+  }
+  for (const k of keep) {
+    const r = redact(k);
+    if (r !== k) {
+      fail++;
+      console.log('MANGLED', k, '→', r);
+    } else console.log('kept  ', r);
+  }
+  // A bot turn: injected blocks first, the owner's words last.
+  const bot = [
+    '[Your SOUL.md was updated. Current text:]',
+    '## Кто я',
+    'persona text',
+    '## How I work',
+    'rules',
+    '[Your MEMORY.md changed since your last turn.]',
+    'Changed: MEMORY.md',
+    '<<<',
+    'memory dump line',
+    '>>>',
+    '[Orca: the owner sent this from the Orca app.',
+    'More note text.]',
+    '<<<',
+    'orca data',
+    '>>>',
+    '──── From: Coordinator (orca_session_id:abc) (question) ────',
+    'Subject: Need a decision',
+    'mail body that must not survive',
+    '────',
+    '[Agent mail. Reply with orca orchestration reply.]',
+    'You have 1 orchestration message (msg_1). Run `orca orchestration check`.',
+    '<system-reminder>reminder body</system-reminder>',
+    'владелец пишет вот это',
+  ].join('\n');
+  const got = userEntries(bot).out;
+  const want = ['MAIL: from Coordinator (question) · Need a decision', 'OWNER: владелец пишет вот это'];
+  const joined = got.join('\n');
+  if (JSON.stringify(got) !== JSON.stringify(want) || /## Кто я|<<<|\[Orca:|reminder body|must not survive|orchestration message/.test(joined)) {
+    fail++;
+    console.log('INJECTED', JSON.stringify(got));
+  } else console.log('stripped', JSON.stringify(got));
+  const compact = userEntries('This session is being continued from a previous conversation that ran out of context.\nSummary:\n1. Primary Request and Intent: …').out;
+  if (compact.length) {
+    fail++;
+    console.log('COMPACT ', JSON.stringify(compact));
+  } else console.log('stripped compaction summary');
+  console.log(fail ? `self-test: ${fail} failed` : 'self-test: all passed');
+  process.exit(fail ? 1 : 0);
+}
+
+function main() {
+  const argv = process.argv.slice(2);
+  if (argv[0] === '--self-test') return selfTest();
+  const a = parseArgs(argv);
+  if (a.mode !== 'week' && a.mode !== 'session') die('usage: slice week [--since <date>] [--root <dir>] | slice session [<id|path|current>] [--root <dir>] | slice --self-test');
+
+  const now = new Date();
+  const sinceMs = a.mode === 'week' ? (a.since ? Date.parse(a.since) : now.getTime() - 7 * 864e5) : 0;
+  if (Number.isNaN(sinceMs)) die(`bad --since: ${a.since}`);
+
+  const pad = (n) => String(n).padStart(2, '0');
+  const local = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}`;
+
+  const excluded = { temp: 0, retro: 0, empty: 0 };
+  let ownerMsgs = 0;
+  const sources = []; // { name, chunks, totalChars, units }
+
+  if (a.mode === 'session') {
+    const file = resolveSession(a.rest[0]);
+    const isCodex = isCodexLog(file);
+    const s = (isCodex ? parseCodex : parseClaude)(file, 0);
+    if (!s.entries.length) die(`session ${tilde(file)} has no messages`);
+    const name = isCodex ? 'codex' : 'claude';
+    // One reader. A session over the budget keeps its first owner message and its newest pieces.
+    // Small pieces, so the cut between the dropped middle and the kept tail is fine-grained.
+    const pieces = renderSession(s, null, 20000, 'full').map((p) => ({ ...p, text: redact(p.text) }));
+    const kept = [];
+    let size = 0;
+    const whole = pieces.reduce((n, p) => n + p.text.length, 0);
+    const budget = whole <= SLICE_CHARS ? SLICE_CHARS : SLICE_CHARS - 8000; // room for the first owner message
+    for (const p of [...pieces].reverse()) {
+      if (size + p.text.length > budget) break;
+      kept.unshift(p);
+      size += p.text.length;
+    }
+    if (!kept.length) kept.push(pieces[pieces.length - 1]);
+    const droppedChars = pieces.filter((p) => !kept.includes(p)).reduce((n, p) => n + p.text.length, 0);
+    let text = kept.map((p) => p.text).join('\n');
+    if (droppedChars) {
+      const firstOwner = s.entries.find((e) => e.text.startsWith('OWNER:'));
+      if (firstOwner) text = `## ${tilde(file)} (first owner message; the older middle of the session was dropped)\n\n[L${firstOwner.line}] ${cap(firstOwner.text, 6000)}\n\n` + text;
+    }
+    sources.push({ name, units: 1, totalChars: size + droppedChars, droppedChars, chunks: [{ parts: [text], chars: text.length, newest: s.endMs, oldest: Math.min(...kept.map((p) => p.minMs)), units: 1, owners: 0 }] });
+    a.session = file;
+  } else {
+    const cf = claudeFiles(sinceMs, excluded);
+    const xf = codexFiles(sinceMs);
+    const dedupe = new Set();
+    const cu = sessionUnits(cf, parseClaude, sinceMs, excluded, dedupe);
+    const xu = sessionUnits(xf, parseCodex, sinceMs, excluded, dedupe);
+    ownerMsgs = cu.ownerMsgs + xu.ownerMsgs;
+    // prorab runs, Kowalski and bot MEMORY.md lines are small and read the same way: one source.
+    const records = [
+      ...prorabRuns(sinceMs).flatMap((r) => splitUnit({ ms: r.ms, text: redact(renderProrab(r, sinceMs).text) })),
+      ...kowalskiItems(sinceMs).flatMap((u) => splitUnit({ ms: u.ms, text: redact(u.text) })),
+      ...memoryItems(sinceMs).flatMap((u) => splitUnit({ ms: u.ms, text: redact(u.text) })),
+    ].sort((a, b) => b.ms - a.ms);
+    const all = [
+      ['claude', cu.owner, true],
+      ['codex', xu.owner, true],
+      ['workers', [...cu.worker, ...xu.worker].sort((a, b) => b.ms - a.ms), false],
+      ['records', records, false],
+    ];
+    for (const [name, units, owner] of all) {
+      const chunks = pack(units);
+      sources.push({ name, owner, units: units.length, totalChars: units.reduce((n, u) => n + u.text.length, 0), chunks });
+    }
+  }
+
+  // Choose at most MAX_SLICES chunks, deterministically. Owner sessions (someone typed) come first:
+  // every slot except one for each non-empty other source goes to their chunks, newest first. Then one
+  // chunk of each other source, then any free slot to whichever next chunk holds the newest material.
+  const picked = [];
+  const next = Object.fromEntries(sources.map((s) => [s.name, 0]));
+  const newestNext = (list) => {
+    let best = null;
+    for (const s of list) {
+      const c = s.chunks[next[s.name]];
+      if (c && (!best || c.newest > best.c.newest)) best = { s, c };
+    }
+    return best;
+  };
+  const take = (b) => {
+    picked.push({ src: b.s.name, chunk: b.c });
+    next[b.s.name]++;
+  };
+  const ownerSrc = sources.filter((s) => s.owner);
+  const otherSrc = sources.filter((s) => !s.owner && s.chunks.length);
+  const ownerSlots = MAX_SLICES - otherSrc.length;
+  for (let b; picked.length < ownerSlots && (b = newestNext(ownerSrc)); ) take(b);
+  for (const s of otherSrc) if (picked.length < MAX_SLICES) take({ s, c: s.chunks[next[s.name]] });
+  for (let b; picked.length < MAX_SLICES && (b = newestNext(sources)); ) take(b);
+  if (!picked.length) die('nothing to read in the window');
+
+  // Keep the source order stable in the file numbers.
+  const order = sources.map((s) => s.name);
+  picked.sort((x, y) => order.indexOf(x.src) - order.indexOf(y.src) || y.chunk.newest - x.chunk.newest);
+  const built = picked.map((p, i) => {
+    const name = `${String(i + 1).padStart(2, '0')}-${p.src}.md`;
+    const span = `${p.chunk.oldest < Infinity && p.chunk.oldest ? stamp(new Date(p.chunk.oldest)) : '?'} → ${p.chunk.newest ? stamp(new Date(p.chunk.newest)) : '?'}`;
+    const text = `# retro slice ${name}\nsource: ${p.src} · units: ${p.chunk.units} · ${span} UTC\n` + `Each [L<n>] tag is the line in the file named by the ## header above it: cite it as <file>:<n>.\n\n` + p.chunk.parts.join('\n');
+    return { name, span, text, units: p.chunk.units, owners: p.chunk.owners || 0, source: p.src };
+  });
+  // The leak check runs on every buffer before anything is written: a flagged run leaves nothing on disk.
+  const flagged = built.filter((b) => LEAK_CHECKS.some((re) => re.test(b.text))).map((b) => b.name);
+  if (flagged.length) die(`redaction check failed in ${flagged.join(', ')}; nothing was written, do not start readers`);
+
+  // Reserve the run directory atomically: two runs in the same minute never share one.
+  fs.mkdirSync(a.root, { recursive: true, mode: 0o700 });
+  let runDir;
+  for (let i = 1; ; i++) {
+    runDir = path.join(a.root, `${local}-${a.mode}${i > 1 ? '-' + i : ''}`);
+    try {
+      fs.mkdirSync(runDir, { mode: 0o700 });
+      break;
+    } catch (e) {
+      if (e.code !== 'EEXIST') throw e;
+    }
+  }
+  for (const d of ['slices', 'briefs', 'reports']) fs.mkdirSync(path.join(runDir, d));
+  const slices = built.map((b) => {
+    const file = path.join(runDir, 'slices', b.name);
+    fs.writeFileSync(file, b.text, { mode: 0o600 });
+    return { file, name: b.name, source: b.source, chars: b.text.length, tokens: tokens(b.text.length), units: b.units, ownerMsgs: b.owners, span: b.span };
+  });
+
+  const dropped = sources
+    .map((s) => {
+      const used = s.chunks.slice(0, next[s.name] ?? 0);
+      const rest = s.chunks.slice(next[s.name] ?? 0);
+      const chars = rest.reduce((n, c) => n + c.chars, 0) + (s.droppedChars || 0);
+      const newestDropped = rest.length ? Math.max(...rest.map((c) => c.newest || 0)) : 0;
+      return { source: s.name, chars, tokens: tokens(chars), units: rest.reduce((n, c) => n + c.units, 0), newestDropped: newestDropped ? stamp(new Date(newestDropped)) : null };
+    })
+    .filter((d) => d.chars > 0);
+
+  const previous = ls(a.root)
+    .map((d) => path.join(a.root, d, 'summary.md'))
+    .filter((f) => fs.existsSync(f) && !f.startsWith(runDir + path.sep))
+    .sort();
+
+  const plan = {
+    mode: a.mode,
+    window: a.mode === 'week' ? { since: new Date(sinceMs).toISOString(), until: now.toISOString() } : null,
+    session: a.session || null,
+    runDir,
+    slices,
+    sources: sources.map((s) => ({ name: s.name, units: s.units, tokens: tokens(s.totalChars) })),
+    ownerMsgs: a.mode === 'week' ? { kept: slices.reduce((n, s) => n + s.ownerMsgs, 0), total: ownerMsgs } : null,
+    dropped,
+    excluded,
+    previousSummaries: previous,
+  };
+  fs.writeFileSync(path.join(runDir, 'plan.json'), JSON.stringify(plan, null, 2) + '\n', { mode: 0o600 });
+
+  const srcNames = [...new Set(slices.map((s) => s.source))].join(', ');
+  const win = plan.window ? `${plan.window.since.slice(0, 10)} → ${plan.window.until.slice(0, 10)}` : tilde(plan.session);
+  const om = plan.ownerMsgs ? ` · owner msgs kept: ${plan.ownerMsgs.kept}/${plan.ownerMsgs.total}` : '';
+  console.log(`PLAN: ${slices.length} slices · ${srcNames} · ${win}${om} · ${tilde(runDir)}`);
+  for (const s of slices) console.log(`  ${s.name}  ${Math.round(s.tokens / 1000)}k tok  ${s.units} units${s.ownerMsgs ? `  ${s.ownerMsgs} owner msgs` : ''}  ${s.span}`);
+  console.log('sources (stripped, in window): ' + plan.sources.map((s) => `${s.name} ${s.units} units ${Math.round(s.tokens / 1000)}k tok`).join(' · '));
+  if (dropped.length) for (const d of dropped) console.log(`DROPPED: ${d.source} ${Math.round(d.tokens / 1000)}k tok in ${d.units} units${d.newestDropped ? `, newest dropped message ${d.newestDropped} UTC` : ''}`);
+  else console.log('DROPPED: nothing');
+  console.log(`excluded: ${excluded.temp} temp-dir sessions, ${excluded.retro} retro-worker sessions, ${excluded.titles || 0} chat-title helpers, ${excluded.empty} with no messages in the window`);
+  console.log(`previous summaries: ${previous.length}`);
+  console.log(`plan.json: ${tilde(path.join(runDir, 'plan.json'))}`);
+}
+
+main();
