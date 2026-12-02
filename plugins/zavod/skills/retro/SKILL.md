@@ -51,7 +51,8 @@ Every choice below is fixed so that nobody has to explain the run again.
 ## Flow
 
 Orca's guides own the flags, mail and cleanup: run `orca skills get orchestration` once before step 2.
-The exact commands for each step are in [references/orca.md](references/orca.md) — read it before step 2.
+The commands for starting, waiting and cleanup are in [references/orca.md](references/orca.md): read it
+before step 2. The fixer commands are in the fixer brief, read at step 4.
 
 1. **Slice.** `node <this skill>/scripts/slice week [--since <date>]` or
    `node <this skill>/scripts/slice session [<id|path>]`. It prints the plan and writes
@@ -66,12 +67,13 @@ The exact commands for each step are in [references/orca.md](references/orca.md)
 3. **Aggregator.** Fill [references/aggregator-brief.md](references/aggregator-brief.md) with the paths
    of the reports that arrived, the failed readers, and `previousSummaries` from `plan.json`; start it;
    wait (budget 20 minutes). Its output is `<run dir>/summary.md`, in Russian.
-4. **Ask.** Show the owner the "fix did not hold" lines and the top 5 of `summary.md` exactly as written,
-   then ask which to apply (numbers, "all", or "none"). Stop the turn and wait for the answer.
-5. **Fix.** For each approved item, fill [references/fixer-brief.md](references/fixer-brief.md) and start
-   one fixer in the repository the fix belongs to. When a fixer reports, append to `summary.md`:
-   `applied: <item #> <class> → <PR url or "failed: reason">`. The next run reads that line to tell a
-   fix that held from one that did not.
+4. **Ask.** Read [references/fixer-brief.md](references/fixer-brief.md) ("Which items get a fixer").
+   Show the owner the "fix did not hold" lines and the top 5 of `summary.md` exactly as written, each
+   marked "фиксер" or "вручную", then ask which to apply (numbers, "all", or "none"). Stop the turn and
+   wait for the answer.
+5. **Fix.** For each approved "фиксер" item, fill the fixer brief and start one fixer in the repository
+   the fix belongs to (commands in the same file). When a fixer reports, append its `fix:` line to
+   `summary.md`; the next run reads it to tell a fix that held from one that did not.
 6. **Clean up.** Release every worker as soon as its report is read; a fixer's worktree is removed after
    its PR is merged or abandoned (its own repo's rules decide). Before the last message,
    `worker-list --run <run id> --terminal-state reclaimable` returns none.

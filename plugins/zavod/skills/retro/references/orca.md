@@ -44,7 +44,9 @@ nohup bash -c 'sleep 1200; exec orca terminal send --terminal "$0" --text "RETRO
 
 On each wake handle every message:
 
-- `worker_done` — check the report file: first line `STATUS:`, last line `=== END ===`. Complete:
+- `worker_done` — check the file it names. A reader report or a fixer report is complete when its
+  first line starts `STATUS:` and its last line is `=== END ===`; `summary.md` is complete when its
+  first line starts `# Retro` and its last line is `=== END ===`. Complete:
   `worker-release --dispatch <id>`. Missing or cut: one `send --to dispatch:<id> --subject "report
   missing" --body "write <path> now"`; a second miss is `failed (no report)`.
 - `question` — `reply --id <message id> --body "decide yourself, state the assumption in the report"`.
@@ -67,19 +69,7 @@ Same wait, same timer (20 minutes).
 
 ## Fixers (step 5)
 
-The project comes from the item's "where" path: `ORCA repo list --json` gives the repo whose path
-contains it. A fix in a skill of this collection goes to the claude-plugins repo; a fix in `~/.agents` or
-`~/.claude` that no repo tracks is not a fixer task: show the owner the one-line change instead.
-
-```sh
-ORCA orchestration worker-start --environment local --run <run id> --spec-file <run dir>/briefs/fix-<n>.md \
-  --task-title "retro · fix <n>" --worktree new-child --repo id:<repoId> --name retro-fix-<n> \
-  --agent claude --model opus --effort medium --json
-```
-
-A new-child worker is kept open by default: release it (`worker-release --dispatch <id>`) after its
-`worker_done`, and remove its worktree (`ORCA worktree rm` per the orca-cli guide) once its PR is merged
-or closed.
+The commands are in [fixer-brief.md](fixer-brief.md), read at step 4 (which items get one) and step 5.
 
 ## Cleanup
 
