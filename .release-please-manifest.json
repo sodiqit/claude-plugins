@@ -4,5 +4,5 @@
   "plugins/rfc": "1.0.0",
   "plugins/essentials": "1.1.0",
   "plugins/devops": "1.0.0",
-  "plugins/zavod": "0.1.1"
+  "plugins/zavod": "1.0.0"
 }

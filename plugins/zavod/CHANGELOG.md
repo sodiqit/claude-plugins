@@ -1,0 +1,26 @@
+# Changelog
+
+## [1.0.0](https://github.com/sodiqit/claude-plugins/compare/zavod-v0.1.1...zavod-v1.0.0) (2026-12-02)
+
+
+### ⚠ BREAKING CHANGES
+
+* **zavod:** interactive-diagram absorbs paper-diagram ([#12](https://github.com/sodiqit/claude-plugins/issues/12))
+* **zavod:** rename orchestrate-orca to prorab ([#10](https://github.com/sodiqit/claude-plugins/issues/10))
+
+### Features
+
+* **zavod:** add audit-swarm, fusion, x-search ([#13](https://github.com/sodiqit/claude-plugins/issues/13)) ([64e9eef](https://github.com/sodiqit/claude-plugins/commit/64e9eef97db624de70bdc72a2f67883bc2af4743))
+* **zavod:** add code-review and architecture-review skills ([#6](https://github.com/sodiqit/claude-plugins/issues/6)) ([b049205](https://github.com/sodiqit/claude-plugins/commit/b04920578c44b151ddf794a5c078f5ae49a50871))
+* **zavod:** add orchestrate-orca skill ([#4](https://github.com/sodiqit/claude-plugins/issues/4)) ([dea0680](https://github.com/sodiqit/claude-plugins/commit/dea068062081332db7c8240cb8f4eeed4bee4aa6))
+* **zavod:** add write-spec, write-tickets, interactive-diagram ([#11](https://github.com/sodiqit/claude-plugins/issues/11)) ([35bd226](https://github.com/sodiqit/claude-plugins/commit/35bd226162a2b7201fb1d9c507483ab357c303d4))
+* **zavod:** align plugin metadata and skill invocation with mattpocock/skills ([#8](https://github.com/sodiqit/claude-plugins/issues/8)) ([84299b3](https://github.com/sodiqit/claude-plugins/commit/84299b35b084453f7d76b5fdc8f9739183d43b8e))
+* **zavod:** interactive-diagram absorbs paper-diagram ([#12](https://github.com/sodiqit/claude-plugins/issues/12)) ([2960245](https://github.com/sodiqit/claude-plugins/commit/296024551d82580f6fd5a6cde20af8bb6f27ec74))
+* **zavod:** rename orchestrate-orca to prorab ([#10](https://github.com/sodiqit/claude-plugins/issues/10)) ([91e8016](https://github.com/sodiqit/claude-plugins/commit/91e80163add2fc8bdb1fbcb6fa0436ca51816949))
+* **zavod:** vendor used third-party skills ([#14](https://github.com/sodiqit/claude-plugins/issues/14)) ([b0db29a](https://github.com/sodiqit/claude-plugins/commit/b0db29a7907b7038e2f399c9b55525a8a82b1db8))
+
+
+### Bug Fixes
+
+* **zavod:** call skills by bare name for skills-CLI installs ([#9](https://github.com/sodiqit/claude-plugins/issues/9)) ([bf10bf9](https://github.com/sodiqit/claude-plugins/commit/bf10bf9d05f8542df9a2bc7480ea1341058de139))
+* **zavod:** carry the medium-effort defaults into orchestrate-orca ([#7](https://github.com/sodiqit/claude-plugins/issues/7)) ([8d7928f](https://github.com/sodiqit/claude-plugins/commit/8d7928f1e803bd1de07c628b638c15e062ebda23))
