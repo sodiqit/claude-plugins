@@ -8,7 +8,7 @@ up with two contradicting contracts. The brief says only *when* the preamble's `
 
 The coordinator fills every angle bracket and pastes the report path verbatim: a path the worker has to
 derive is a path the worker gets wrong. It also writes every `${CLAUDE_SKILL_DIR}` out as the full path of
-the orchestrate-orca skill directory: a worker's shell has no such variable. The same text goes to `briefs/<ticket id>-<role>-r<round>.md`
+the prorab skill directory: a worker's shell has no such variable. The same text goes to `briefs/<ticket id>-<role>-r<round>.md`
 before the worker starts.
 
 A template's rules are not the coordinator's to reword or reinforce. What the coordinator knows beyond

@@ -1,17 +1,17 @@
 ---
-name: orchestrate-orca
+name: prorab
 disable-model-invocation: true
 description: >-
   Implement a spec with its tickets as an Orca-supervised run: a feature worktree holds the coordinator,
   every ticket becomes a child worktree with its own supervised worker and its own PR into the feature
   branch, and each PR is merged only after an objective gate and an independent evaluator (with `--light`:
   the gate alone, one code review per batch of tickets and one of the whole feature). A spec that is itself one ticket runs in the feature
-  worktree alone and opens one PR into the base branch. `/orchestrate-orca <spec> [--tickets <dir|issue>]
+  worktree alone and opens one PR into the base branch. `/prorab <spec> [--tickets <dir|issue>]
   [--parallel <n>] [--light] [--evaluator <agent>[:<model>][:<effort>]]
   [--reviewer <agent>[:<model>][:<effort>]] [--brain <agent>[:<model>][:<effort>]] [--resume]`.
 ---
 
-# orchestrate-orca — implement a spec as Orca child worktrees and PRs
+# prorab — implement a spec as Orca child worktrees and PRs
 
 You are the **coordinator**: a manager on the loop, not inside it. Input: a spec and its tickets (the output
 of `/write-spec` and `/write-tickets` (or `/to-spec` and `/to-tickets`), wherever the repository keeps them). Output: a feature branch made of one
@@ -20,7 +20,7 @@ Orca child worktrees, and the Orca cards are the progress view. Nothing here dep
 this machine, and nothing here knows a particular repository.
 
 ```text
-/orchestrate-orca <spec> [--tickets <dir|issue>] [--parallel <n>] [--light]
+/prorab <spec> [--tickets <dir|issue>] [--parallel <n>] [--light]
   [--evaluator <agent>[:<model>][:<effort>]] [--reviewer <agent>[:<model>][:<effort>]]
   [--brain <agent>[:<model>][:<effort>]] [--resume]
 ```
@@ -77,9 +77,9 @@ the Orca rule on `--effort` does not apply. A part left out passes no flag. The 
 - `codex` — `codex --dangerously-bypass-approvals-and-sandbox [--model <model>] [-c model_reasoning_effort="<effort>"] "<prompt>"`,
   with `Read ${CLAUDE_SKILL_DIR}/SKILL.md and follow it. Its references and scripts are in that directory:
   set CLAUDE_SKILL_DIR='${CLAUDE_SKILL_DIR}' in every shell that runs one. Arguments:` in place of
-  `/orchestrate-orca` in the prompt, so Codex runs this installed copy and not one of its own.
+  `/prorab` in the prompt, so Codex runs this installed copy and not one of its own.
 
-`<prompt>` is the coordinator call: `/orchestrate-orca <spec> [--tickets …] [--parallel n] [--light]
+`<prompt>` is the coordinator call: `/prorab <spec> [--tickets …] [--parallel n] [--light]
 [--evaluator …] [--reviewer …] [--brain …] --resume`. A coordinator that waits on a prompt nobody answers
 stops the run, so the permission flag is part of every launch.
 
@@ -115,8 +115,8 @@ follow it.
 
    ```text
    orca worktree create --name <feature branch> --no-parent --setup run --agent claude \
-     --prompt "/orchestrate-orca <spec> [--tickets …] [--parallel n] [--light] [--evaluator …] [--reviewer …] --resume" \
-     --comment "orchestrate-orca: planning" --json
+     --prompt "/prorab <spec> [--tickets …] [--parallel n] [--light] [--evaluator …] [--reviewer …] --resume" \
+     --comment "prorab: planning" --json
    orca worktree set --worktree branch:<feature branch> --display-name "<spec title>" --json
    ```
 
@@ -125,7 +125,7 @@ follow it.
 
    ```text
    orca worktree create --name <feature branch> --no-parent --setup run \
-     --comment "orchestrate-orca: planning" --json
+     --comment "prorab: planning" --json
    orca terminal create --worktree id:<worktree id> --title "coordinator" --command '<brain launch>' --json
    orca worktree set --worktree branch:<feature branch> --display-name "<spec title>" --json
    ```
@@ -251,7 +251,7 @@ before.
 
 ## Run directory and state
 
-Everything the run writes lives outside the repository, in `~/.orchestrate-orca/<repo>/<feature branch>/`
+Everything the run writes lives outside the repository, in `~/.prorab/<repo>/<feature branch>/`
 (`<repo>` is the name of the hub's folder: `basename "$(dirname "$(git rev-parse --path-format=absolute
 --git-common-dir)")"`): `state.json`, `briefs/`, `reports/`, `tickets/` (synthesized only), `STOP` (when
 present). The schema and the resume rules are in [`references/state.md`](references/state.md). Write the

@@ -1,6 +1,6 @@
 # Run directory and state
 
-`~/.orchestrate-orca/<repo>/<feature branch>/` — outside the repository, so no worktree hook, cleanup
+`~/.prorab/<repo>/<feature branch>/` — outside the repository, so no worktree hook, cleanup
 script or `.gitignore` ever sees it, and outside any temp folder, so the system never purges it. It is the
 run's permanent record: nothing deletes it, and a second run on the same branch takes `<feature branch>-2`. Its absolute path is written into the parent card's comment at
 initialisation and is the one thing a fresh coordinator needs to find everything else.
