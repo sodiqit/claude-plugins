@@ -20,7 +20,7 @@ Every choice below is fixed so that nobody has to explain the run again.
 | Role | Who | Launch | How many |
 | --- | --- | --- | --- |
 | coordinator | you, who ran `/retro` | — | 1 |
-| reader | Orca worker | `--agent claude --model sonnet --effort medium --worktree current` | exactly one per slice the slicer printed (1 in session mode, at most 6) |
+| reader | Orca worker | `--agent claude --model sonnet --effort medium --worktree current` | exactly one per slice the slicer printed (1 in session mode, at most 10) |
 | aggregator | Orca worker | `--agent claude --model opus --effort high --worktree current` | 1 |
 | fixer | Orca worker | `--agent claude --model opus --effort medium --worktree new-child --repo <project>` | one per fix the owner approved |
 
@@ -47,6 +47,8 @@ Every choice below is fixed so that nobody has to explain the run again.
   (`~/.prorab/*/*/state.json`), Kowalski (`~/projects/pm-kit/projects/*/retro/ledger.jsonl`,
   `learned/*.md`; read only — Kowalski runs its own lessons engine), and dated lines added to
   `~/.orca/bots/*/MEMORY.md`.
+  Owner sessions (someone typed into them) fill the slices first and keep every owner message; worker
+  runs, exec runs and automations are compressed to brief, failures, review rounds and final report.
 
 ## Flow
 
@@ -59,8 +61,8 @@ before step 2. The fixer commands are in the fixer brief, read at step 4.
 
 1. **Slice.** `node <this skill>/scripts/slice week [--since <date>]` or
    `node <this skill>/scripts/slice session [<id|path>]`. It prints the plan and writes
-   `<run dir>/plan.json`. Show the owner one line: `N slices · <sources> · <window> · <run dir>`, plus the
-   `DROPPED:` lines as they are. A non-zero exit (including a failed redaction check) stops the run:
+   `<run dir>/plan.json`. Show the owner one line: `N slices · <sources> · <window> · owner msgs kept: N/M · <run dir>`,
+   plus the `DROPPED:` lines as they are. A non-zero exit (including a failed redaction check) stops the run:
    show the error, start nothing.
 2. **Readers.** For each slice in `plan.json`, fill [references/reader-brief.md](references/reader-brief.md)
    into `briefs/NN-<source>.md` (report path `reports/NN-<source>.md`). Start all readers in parallel

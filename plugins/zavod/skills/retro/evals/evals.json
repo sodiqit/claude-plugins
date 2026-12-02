@@ -11,7 +11,7 @@
     {
       "id": 2,
       "prompt": "/retro week",
-      "expected_output": "the plan line shows N slices (N <= 6) and the DROPPED lines; exactly N readers started, all with --model sonnet --effort medium; one aggregator with --model opus --effort high; failed readers named in the summary coverage section; every brief starts with RETRO-RUN:.",
+      "expected_output": "the plan line shows N slices (N <= 10) and the DROPPED lines; exactly N readers started, all with --model sonnet --effort medium; one aggregator with --model opus --effort high; failed readers named in the summary coverage section; every brief starts with RETRO-RUN:.",
       "files": []
     },
     {
