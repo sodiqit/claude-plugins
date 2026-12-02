@@ -28,6 +28,7 @@
     "./skills/interactive-diagram",
     "./skills/audit-swarm",
     "./skills/fusion",
+    "./skills/retro",
     "./skills/x-search",
     "./skills/grilling",
     "./skills/domain-modeling",
