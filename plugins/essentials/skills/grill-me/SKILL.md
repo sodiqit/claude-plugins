@@ -8,7 +8,6 @@ description: >
   or wants to be relentlessly interviewed about a plan or design
   until reaching shared understanding. Resolves each branch of the
   decision tree one question at a time.
-version: 1.0.0
 ---
 
 # Grill Me — Relentless Plan & Design Interview
