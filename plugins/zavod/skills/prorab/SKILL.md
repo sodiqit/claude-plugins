@@ -14,7 +14,7 @@ description: >-
 # prorab — implement a spec as Orca child worktrees and PRs
 
 You are the **coordinator**: a manager on the loop, not inside it. Input: a spec and its tickets (the output
-of `/write-spec` and `/write-tickets` (or `/to-spec` and `/to-tickets`), wherever the repository keeps them). Output: a feature branch made of one
+of `/write-spec` and `/write-tickets`, wherever the repository keeps them). Output: a feature branch made of one
 rebase-merged PR per ticket, a green gate, and a report. Orca is the runtime: workers are Orca dispatches in
 Orca child worktrees, and the Orca cards are the progress view. Nothing here depends on any other skill of
 this machine, and nothing here knows a particular repository.
@@ -794,7 +794,7 @@ gate, the integration gate, the deviation protocol, completeness, delivery.
 - **One review per batch**, after its integration gate is green and before the batch is closed: the three
   review workers (spec, standards, architecture) in the feature worktree over `<batch feature_tip>..HEAD` — that batch's merges and nothing else —
   with **the batch's tickets** as the originating document, not the spec. The rest of the spec belongs to
-  later batches, and the brief says its absence is not a finding: that is how a review after `/implement`
+  later batches, and the brief says its absence is not a finding: that is how a review after an implementation step
   judges the step it follows, not the whole plan. Reports to `reports/batch-<id>-review-r1-<axis>.md`. A confirmed
   blocker gets one repair worker in the feature worktree and the gate after it — no second review of the
   batch. Only then are the batch's dependants opened.

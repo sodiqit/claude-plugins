@@ -1,0 +1,5 @@
+interface:
+  display_name: "Setup Repo"
+  short_description: "Configure a repo's tracker, ready label and domain docs"
+policy:
+  allow_implicit_invocation: false
