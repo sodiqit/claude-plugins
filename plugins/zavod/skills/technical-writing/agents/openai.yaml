@@ -1,5 +1,3 @@
 interface:
   display_name: "Technical Writing"
   short_description: "Write docs, PRs and commits a tired engineer reads once"
-policy:
-  allow_implicit_invocation: false

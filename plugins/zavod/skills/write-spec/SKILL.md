@@ -1,6 +1,6 @@
 ---
 name: write-spec
-description: "Turn the current conversation into a spec with an architecture map and a risk map that the owner has decided, and publish it to the project issue tracker."
+description: "Turn the current conversation into a spec with an architecture map and a risk map that the owner has decided, and publish it to the project issue tracker. Use when the user wants a settled feature discussion written up as an implementation spec in the tracker, for agents to implement."
 ---
 
 This skill takes the current conversation context and codebase understanding and produces a spec. Do NOT interview the user; just synthesize what you already know.

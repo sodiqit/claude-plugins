@@ -1,6 +1,6 @@
 ---
 name: write-tickets
-description: Break a write-spec spec into tracer-bullet tickets, each declaring its blocking edges and the spec revision, decisions, risks and assumptions it carries, published to the configured tracker.
+description: "Break a write-spec spec into tracer-bullet tickets, each declaring its blocking edges and the spec revision, decisions, risks and assumptions it carries, published to the configured tracker. Use when the user wants a spec made with write-spec split into tickets."
 ---
 
 # Write Tickets

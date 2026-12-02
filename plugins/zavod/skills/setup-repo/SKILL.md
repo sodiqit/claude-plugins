@@ -1,7 +1,6 @@
 ---
 name: setup-repo
-description: "Configure this repo once for code-review, write-spec and write-tickets: its issue tracker, the ready-for-agent label, and the domain doc layout."
-disable-model-invocation: true
+description: "Configure this repo once for code-review, write-spec and write-tickets: its issue tracker, the ready-for-agent label, and the domain doc layout. Use when the user asks to set the repo up for those skills."
 ---
 
 # Setup repo
