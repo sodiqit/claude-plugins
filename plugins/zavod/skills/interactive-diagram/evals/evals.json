@@ -1,0 +1,26 @@
+{
+  "skill_name": "interactive-diagram",
+  "evals": [
+    {
+      "id": 1,
+      "name": "repo-map-vault-harness",
+      "prompt": "сделай интерактивную карту того, как в этом vault устроены инструкции для агентов: AGENTS.md, CLAUDE.md, правила, скиллы, алиасы в .claude и чем это всё проверяется. хочу кликать по узлам и видеть что от чего зависит. Репозиторий: /Users/sodiqit/projects/second-brain",
+      "expected_output": "Architecture diagram backed by the real files (AGENTS.md, CLAUDE.md, .agents/rules, .agents/skills, .claude aliases, .agents/harness/validate.mjs), Russian labels, meta.locale ru, paper style, finalize passes with --repo-root.",
+      "files": []
+    },
+    {
+      "id": 2,
+      "name": "erd-from-ddl",
+      "prompt": "нарисуй схему БД чтобы можно было потыкать связи, вот DDL:\n\nCREATE TABLE wallets (id bigserial PRIMARY KEY, address varchar(42) NOT NULL UNIQUE, label varchar(64), chain_id int NOT NULL);\nCREATE TABLE pools (id bigserial PRIMARY KEY, dex varchar(32) NOT NULL, chain_id int NOT NULL, address varchar(42) NOT NULL, token0 varchar(16) NOT NULL, token1 varchar(16) NOT NULL, fee_bps int NOT NULL, UNIQUE (chain_id, address));\nCREATE TABLE positions (id bigserial PRIMARY KEY, wallet_id bigint NOT NULL REFERENCES wallets(id), pool_id bigint NOT NULL REFERENCES pools(id), tick_lower int NOT NULL, tick_upper int NOT NULL, liquidity numeric(38,0) NOT NULL, opened_at timestamptz NOT NULL, closed_at timestamptz);\nCREATE TABLE rebalances (id bigserial PRIMARY KEY, position_id bigint NOT NULL REFERENCES positions(id), old_tick_lower int NOT NULL, old_tick_upper int NOT NULL, new_tick_lower int NOT NULL, new_tick_upper int NOT NULL, gas_usd numeric(12,2) NOT NULL, tx_hash varchar(66) NOT NULL UNIQUE, executed_at timestamptz NOT NULL);\nCREATE TABLE fee_claims (id bigserial PRIMARY KEY, position_id bigint NOT NULL REFERENCES positions(id), amount0 numeric(38,0) NOT NULL, amount1 numeric(38,0) NOT NULL, usd_value numeric(14,2), claimed_at timestamptz NOT NULL);\nCREATE TABLE price_snapshots (pool_id bigint NOT NULL REFERENCES pools(id), ts timestamptz NOT NULL, price numeric(38,18) NOT NULL, tick int NOT NULL, PRIMARY KEY (pool_id, ts));",
+      "expected_output": "ERD with all 6 tables and every column, correct PK/FK/UK roles including the composite PK of price_snapshots, 6 foreign-key relationships, Russian cards and legend, finalize passes.",
+      "files": []
+    },
+    {
+      "id": 3,
+      "name": "lifecycle-from-mermaid",
+      "prompt": "вот mermaid, сделай из него нормальную интерактивную диаграмму, чтобы было видно основной путь и куда уходят сбои:\n\nstateDiagram-v2\n  [*] --> open: пойман\n  open --> drilling: первая отработка\n  drilling --> drilling: recheck_ok, шаг вверх по лестнице 3-7-14-30\n  drilling --> drilling: recheck_fail, интервал сброшен на 3 дня\n  drilling --> stable: recheck_ok на верхней ступени\n  drilling --> fossilized: 3 провала подряд\n  fossilized --> drilling: смена метода\n  stable --> archived: 90 дней без событий\n  stable --> reopened: регрессия\n  archived --> reopened: регрессия\n  reopened --> drilling: отработка, интервал сброшен\n  open --> archived: вручную снят с фокуса",
+      "expected_output": "Lifecycle diagram with the 6 states, main path open → drilling → stable → archived, the failure branch to fossilized and the regression branch to reopened, every transition label preserved, Russian, finalize passes.",
+      "files": []
+    }
+  ]
+}

@@ -1,0 +1,3 @@
+interface:
+  display_name: "Interactive Diagram"
+  short_description: "Build an explorable HTML diagram of a system"

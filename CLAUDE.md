@@ -38,6 +38,7 @@ Consumers update with `/plugin marketplace update sodiqit-plugins` then `/reload
 zavod follows the conventions of [mattpocock/skills](https://github.com/mattpocock/skills/blob/main/.agents/invocation.md):
 
 - Every skill is user-invoked (`disable-model-invocation: true` in SKILL.md plus `policy.allow_implicit_invocation: false` in `agents/openai.yaml`) or model-invoked (neither). Keep the two in sync. A user-invoked description is a one-line human summary; a model-invoked one keeps its trigger phrases.
+  Exception: `write-spec` and `write-tickets` are user-invoked in Codex (`allow_implicit_invocation: false`) but stay model-callable in Claude on purpose (no `disable-model-invocation`): the PM bot calls them through the Skill tool.
 - Every skill has `agents/openai.yaml` beside its SKILL.md with `interface.display_name` and `interface.short_description`.
 - zavod skills are installed with the `skills` CLI for both agents, not as a plugin: `npx skills add sodiqit/claude-plugins -g -a claude-code -a codex --skill <name> ...`, updated with `npx skills update -g`. Each skill lands in `~/.agents/skills/<name>` (Codex reads it there) and is symlinked into `~/.claude/skills/<name>`, side by side, with no `zavod:` prefix.
 - A skill that runs another says `Call the Skill tool with "<skill>"` with the bare name (Matt's form), and slash mentions are bare too (`/prorab`). Bare names are safe: a user-level skill shadows Claude Code's bundled `code-review`. Only a model-invoked skill can be called this way.

@@ -1,0 +1,148 @@
+/* Paper house style, layered on the upstream `editorial` preset.
+   Palette comes from the paper-diagram skill: warm paper, inked outlines, flat fills,
+   teal for the main path, a hard plate drop instead of soft shadows.
+   Injected into assets/template.html by local/apply.mjs; edit here, never in the template. */
+
+[data-preset="editorial"][data-theme="light"] {
+  --paper-deep: #CDB58C;
+  --paper-ink: #2A1C13;
+  --bg: #EFE3C9;
+  --grid: #E2D1B0;
+  --canvas-dot: rgba(138, 115, 92, 0.22);
+  --panel: #F7EFDD;
+  --panel-border: #2A1C13;
+  --lane-fill: rgba(226, 209, 176, 0.45);
+  --lane-stroke: #8A735C;
+  --text: #2A1C13;
+  --text-muted: #5B4331;
+  --text-dim: #8A735C;
+  --text-faint: #6E5A47;
+  --mask: #F7EFDD;
+  --arrow: #5B4331;
+  --arrow-emphasis: #285F5D;
+  --frontend-fill: rgba(63, 108, 143, 0.16);
+  --frontend-stroke: #3A6485;
+  --backend-fill: rgba(60, 135, 131, 0.24);
+  --backend-stroke: #285F5D;
+  --database-fill: rgba(110, 79, 134, 0.16);
+  --database-stroke: #6A4B82;
+  --cloud-fill: rgba(234, 181, 48, 0.26);
+  --cloud-stroke: #99691A;
+  --security-fill: rgba(191, 63, 44, 0.16);
+  --security-stroke: #BF3F2C;
+  --messagebus-fill: rgba(184, 82, 127, 0.15);
+  --messagebus-stroke: #A8436F;
+  --external-fill: rgba(183, 160, 127, 0.32);
+  --external-stroke: #5B4331;
+  --toolbar-bg: rgba(247, 239, 221, 0.96);
+  --toolbar-border: #2A1C13;
+  --toolbar-text: #2A1C13;
+  --toolbar-hover: #FBF6EA;
+  --toolbar-menu-bg: #F7EFDD;
+}
+
+[data-preset="editorial"][data-theme="dark"] {
+  --paper-deep: #4B3A2B;
+  --paper-ink: #F1E6CF;
+  --bg: #231912;
+  --grid: #3A2C21;
+  --canvas-dot: rgba(158, 136, 107, 0.2);
+  --panel: #2E231A;
+  --panel-border: #F1E6CF;
+  --lane-fill: rgba(58, 44, 33, 0.55);
+  --lane-stroke: #9E886B;
+  --text: #F1E6CF;
+  --text-muted: #D3BF9E;
+  --text-dim: #9E886B;
+  --text-faint: #B49E80;
+  --mask: #2E231A;
+  --arrow: #D3BF9E;
+  --arrow-emphasis: #79BDB4;
+  --frontend-fill: rgba(143, 180, 212, 0.16);
+  --frontend-stroke: #8FB4D4;
+  --backend-fill: rgba(62, 138, 132, 0.3);
+  --backend-stroke: #79BDB4;
+  --database-fill: rgba(183, 154, 208, 0.17);
+  --database-stroke: #B79AD0;
+  --cloud-fill: rgba(230, 182, 64, 0.18);
+  --cloud-stroke: #E0B04C;
+  --security-fill: rgba(218, 90, 65, 0.22);
+  --security-stroke: #E27860;
+  --messagebus-fill: rgba(217, 139, 176, 0.17);
+  --messagebus-stroke: #D98BB0;
+  --external-fill: rgba(158, 136, 107, 0.2);
+  --external-stroke: #C0AB8A;
+  --toolbar-bg: rgba(46, 35, 26, 0.96);
+  --toolbar-border: #F1E6CF;
+  --toolbar-text: #F1E6CF;
+  --toolbar-hover: #3A2C21;
+  --toolbar-menu-bg: #2E231A;
+}
+
+/* Page: flat paper, no ruled gradient, sans title in sentence case. */
+html[data-preset="editorial"] body { background-image: none; }
+html[data-preset="editorial"] h1,
+html[data-preset="editorial"] .card h3 {
+  font-family: "Onest", system-ui, -apple-system, "Segoe UI", sans-serif;
+  letter-spacing: -0.01em;
+}
+html[data-preset="editorial"] h1 { font-size: 1.6rem; font-weight: 700; }
+html[data-preset="editorial"] .header-row::after,
+html[data-preset="editorial"] .diagram-container::after { display: none; }
+html[data-preset="editorial"] .pulse-dot { border-radius: 2px; box-shadow: none; }
+
+/* The plate: inked border and a hard drop, no blur. */
+html[data-preset="editorial"]:not([data-embed="true"]) .diagram-container {
+  border: 2px solid var(--paper-ink);
+  border-radius: 18px;
+  background: var(--panel);
+  box-shadow: 6px 6px 0 var(--paper-deep);
+}
+html[data-preset="editorial"] .card {
+  border: 2px solid var(--paper-ink);
+  border-radius: 12px;
+  box-shadow: 4px 4px 0 var(--paper-deep);
+}
+html[data-preset="editorial"] .card::before { display: none; }
+html[data-preset="editorial"][data-reader-rail="bottom"] .node-outline:not([hidden]) {
+  border: 2px solid var(--paper-ink);
+  border-radius: 12px;
+  box-shadow: 4px 4px 0 var(--paper-deep);
+}
+html[data-preset="editorial"][data-reader-rail="overlay"] .reader-rail {
+  border: 2px solid var(--paper-ink);
+  border-radius: 12px;
+  box-shadow: 5px 5px 0 var(--paper-deep);
+}
+html[data-preset="editorial"] .card-dot { border-radius: 2px; transform: none; }
+html[data-preset="editorial"] .toolbar { border-width: 2px; border-radius: 12px; }
+
+/* Ink: heavier outlines on boxes and relationships. */
+svg[data-preset="editorial"] [data-node-id] > rect:not(.c-mask) { stroke-width: 2px; }
+svg[data-preset="editorial"] .c-grid { opacity: 0.35; }
+svg[data-preset="editorial"] [data-node-id]:hover,
+svg[data-preset="editorial"] [data-node-id]:focus-visible { filter: none; }
+
+/* Floating panels follow the plate: inked edge, hard drop. */
+html[data-preset="editorial"] .focus-chip,
+html[data-preset="editorial"] .route-probe,
+html[data-preset="editorial"] .semantic-lens,
+html[data-preset="editorial"] .overview-map,
+html[data-preset="editorial"] .node-finder,
+html[data-preset="editorial"] .diagram-guide {
+  border: 2px solid var(--paper-ink);
+  border-radius: 12px;
+  box-shadow: 5px 5px 0 var(--paper-deep);
+}
+html[data-preset="editorial"] .diagram-nav {
+  border: 2px solid var(--paper-ink);
+  box-shadow: 3px 3px 0 var(--paper-deep);
+}
+
+/* Phone: no control of the top bar or the dock leaves the screen. */
+@media (max-width: 480px) {
+  .toolbar { flex-wrap: wrap; width: 100%; row-gap: 0.5rem; }
+  .diagram-nav { left: 0.5rem; flex-wrap: wrap; justify-content: flex-end; row-gap: 0.125rem; overflow: visible; }
+  html:not([data-embed="true"]) .diagram-container { padding-bottom: 7.25rem; }
+  .overview-map { bottom: 6.6rem; }
+}

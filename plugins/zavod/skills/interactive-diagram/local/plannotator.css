@@ -1,0 +1,134 @@
+/* Plannotator style: the page wears the design tokens of plannotator (0.29.5, theme
+   "plannotator") so a diagram opened in `plannotator annotate` looks like part of it.
+   Switched on by `--style plannotator` (or ARCHIFY_STYLE=plannotator), which puts
+   data-style="plannotator" on <html>; without it nothing here applies.
+
+   Colors: inside plannotator the frame receives the live theme as --pn-* custom
+   properties on :root (light, dark or a custom theme, updated when the reader switches),
+   so every color reads var(--pn-*, fallback). The fallbacks are plannotator's own
+   tokens, copied from its bundled CSS (.theme-plannotator and .theme-plannotator.light),
+   and apply when the page is opened on its own; light or dark then follows the system
+   (prefers-color-scheme), as for any Archify page. Fonts stay Archify's.
+   Injected into assets/template.html by local/apply.mjs after the paper tune. */
+
+html[data-style="plannotator"][data-theme="light"] {
+  --pl-bg: var(--pn-background, oklch(97% .005 260));
+  --pl-fg: var(--pn-foreground, oklch(18% .02 260));
+  --pl-card: var(--pn-card, oklch(100% 0 0));
+  --pl-muted: var(--pn-muted, oklch(92% .01 260));
+  --pl-muted-fg: var(--pn-muted-foreground, oklch(40% .02 260));
+  --pl-border: var(--pn-border, oklch(88% .01 260));
+  --pl-primary: var(--pn-primary, oklch(50% .25 280));
+  --pl-primary-fg: var(--pn-primary-foreground, oklch(100% 0 0));
+  --pl-secondary: var(--pn-secondary, oklch(50% .18 180));
+  --pl-accent: var(--pn-accent, oklch(60% .22 50));
+  --pl-success: var(--pn-success, oklch(45% .2 150));
+  --pl-warning: var(--pn-warning, oklch(55% .18 85));
+  --pl-destructive: var(--pn-destructive, oklch(50% .25 25));
+  --pl-fill: 10%;
+}
+
+html[data-style="plannotator"][data-theme="dark"] {
+  --pl-bg: var(--pn-background, oklch(15% .02 260));
+  --pl-fg: var(--pn-foreground, oklch(90% .01 260));
+  --pl-card: var(--pn-card, oklch(22% .02 260));
+  --pl-muted: var(--pn-muted, oklch(26% .02 260));
+  --pl-muted-fg: var(--pn-muted-foreground, oklch(72% .02 260));
+  --pl-border: var(--pn-border, oklch(35% .02 260));
+  --pl-primary: var(--pn-primary, oklch(75% .18 280));
+  --pl-primary-fg: var(--pn-primary-foreground, oklch(15% .02 260));
+  --pl-secondary: var(--pn-secondary, oklch(65% .15 180));
+  --pl-accent: var(--pn-accent, oklch(70% .2 60));
+  --pl-success: var(--pn-success, oklch(72% .17 150));
+  --pl-warning: var(--pn-warning, oklch(75% .15 85));
+  --pl-destructive: var(--pn-destructive, oklch(65% .2 25));
+  --pl-fill: 16%;
+}
+
+/* Archify's variables, both themes, from the tokens above.
+   Meaning of the categories: security = failure (destructive), cloud = problem /
+   attention (warning), backend = ok / after the fix (success), frontend = secondary,
+   database = primary, message bus = accent, external = muted. */
+html[data-style="plannotator"][data-theme] {
+  --paper-ink: var(--pl-border);
+  --paper-deep: transparent;
+  --bg: var(--pl-bg);
+  --grid: var(--pl-muted);
+  --canvas-dot: color-mix(in oklab, var(--pl-muted-fg) 22%, transparent);
+  --panel: var(--pl-card);
+  --panel-border: var(--pl-border);
+  --lane-fill: color-mix(in oklab, var(--pl-muted) 45%, transparent);
+  --lane-stroke: color-mix(in oklab, var(--pl-muted-fg) 55%, var(--pl-border));
+  --text: var(--pl-fg);
+  --text-muted: var(--pl-muted-fg);
+  --text-dim: color-mix(in oklab, var(--pl-muted-fg) 70%, var(--pl-bg));
+  --text-faint: var(--pl-muted-fg);
+  --mask: var(--pl-card);
+  --arrow: var(--pl-muted-fg);
+  --arrow-emphasis: var(--pl-primary);
+  --arrow-security: var(--pl-destructive);
+  --arrow-dashed: var(--pl-secondary);
+  --edge-label: var(--pl-muted-fg);
+  --reader-accent: var(--pl-secondary);
+  --frontend-stroke: var(--pl-secondary);
+  --frontend-fill: color-mix(in oklab, var(--pl-secondary) var(--pl-fill), transparent);
+  --backend-stroke: var(--pl-success);
+  --backend-fill: color-mix(in oklab, var(--pl-success) var(--pl-fill), transparent);
+  --database-stroke: var(--pl-primary);
+  --database-fill: color-mix(in oklab, var(--pl-primary) var(--pl-fill), transparent);
+  --cloud-stroke: var(--pl-warning);
+  --cloud-fill: color-mix(in oklab, var(--pl-warning) var(--pl-fill), transparent);
+  --security-stroke: var(--pl-destructive);
+  --security-fill: color-mix(in oklab, var(--pl-destructive) var(--pl-fill), transparent);
+  --messagebus-stroke: var(--pl-accent);
+  --messagebus-fill: color-mix(in oklab, var(--pl-accent) var(--pl-fill), transparent);
+  --external-stroke: var(--pl-muted-fg);
+  --external-fill: color-mix(in oklab, var(--pl-muted) 60%, transparent);
+  --toolbar-bg: var(--pl-card);
+  --toolbar-border: var(--pl-border);
+  --toolbar-text: var(--pl-fg);
+  --toolbar-hover: var(--pl-muted);
+  --toolbar-menu-bg: var(--pl-card);
+  --pl-radius: var(--pn-radius, .625rem);
+  background: var(--bg);
+}
+
+/* Surfaces: hairline border, plannotator radius, no paper drop. */
+html[data-style="plannotator"] body { background: var(--bg); background-image: none; }
+html[data-style="plannotator"]:not([data-embed="true"]) .diagram-container {
+  border: 1px solid var(--pl-border);
+  border-radius: calc(var(--pl-radius) * 1.6);
+  background: var(--pl-card);
+  box-shadow: none;
+}
+html[data-style="plannotator"] .card,
+html[data-style="plannotator"][data-reader-rail="bottom"] .node-outline:not([hidden]),
+html[data-style="plannotator"][data-reader-rail="overlay"] .reader-rail,
+html[data-style="plannotator"] .focus-chip,
+html[data-style="plannotator"] .route-probe,
+html[data-style="plannotator"] .semantic-lens,
+html[data-style="plannotator"] .overview-map,
+html[data-style="plannotator"] .node-finder,
+html[data-style="plannotator"] .diagram-guide {
+  border: 1px solid var(--pl-border);
+  border-radius: var(--pl-radius);
+  background-color: var(--pl-card);
+  box-shadow: 0 1px 2px color-mix(in oklab, black 12%, transparent);
+}
+html[data-style="plannotator"] .diagram-nav {
+  border: 1px solid var(--pl-border);
+  box-shadow: 0 1px 2px color-mix(in oklab, black 12%, transparent);
+}
+html[data-style="plannotator"] .toolbar { border-width: 1px; border-radius: var(--pl-radius); box-shadow: none; }
+html[data-style="plannotator"] svg[data-preset] [data-node-id] > rect:not(.c-mask) { stroke-width: 1.5px; }
+
+/* The main action is a primary button, as plannotator's own Done. */
+html[data-style="plannotator"] .toolbar #btn-export,
+html[data-style="plannotator"] .toolbar #btn-export:hover,
+html[data-style="plannotator"] .toolbar #btn-export[aria-expanded="true"] { color: var(--pl-primary-fg); }
+html[data-style="plannotator"] .toolbar #btn-export::before { background: var(--pl-primary); box-shadow: none; border-radius: var(--pl-radius); }
+html[data-style="plannotator"] .toolbar #btn-export:hover::before,
+html[data-style="plannotator"] .toolbar #btn-export[aria-expanded="true"]::before { background: color-mix(in oklab, var(--pl-primary) 88%, var(--pl-fg)); }
+
+/* The style is fixed by the parameter: no preset picker. */
+html[data-style="plannotator"] .preset-wrap { display: none; }
