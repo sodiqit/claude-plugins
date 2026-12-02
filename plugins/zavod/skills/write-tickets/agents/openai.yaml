@@ -1,0 +1,5 @@
+interface:
+  display_name: "Write Tickets"
+  short_description: "Split a decided spec into tickets"
+policy:
+  allow_implicit_invocation: false

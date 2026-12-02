@@ -22,6 +22,9 @@
     "./skills/reframe",
     "./skills/prorab",
     "./skills/code-review",
-    "./skills/architecture-review"
+    "./skills/architecture-review",
+    "./skills/write-spec",
+    "./skills/write-tickets",
+    "./skills/interactive-diagram"
   ]
 }
