@@ -1,6 +1,6 @@
 ---
 name: reframe
-version: 1.0.0
+version: 1.0.1
 description: >
   Reframe one engineering question as its general shape and find how large
   players (Stripe, Google, AWS, RFCs, papers) solved it, with confirmed primary
@@ -61,5 +61,3 @@ Write one Markdown file to the path the caller gave. Without one, save it where 
 ## Report
 
 Reply in 1–2 lines: the file path and the gist with links ("<source A> and <source B>: <shared solution in a few words>; <links>"), or `Not found at large players`.
-
-Idea adapted from the `reframe` skill in pstack (MIT).
