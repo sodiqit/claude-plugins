@@ -78,7 +78,7 @@ to answer the mail a wait shows you.
    `workers.json`, and `previousSummaries` from `plan.json`. Then `START aggregator <run dir>` and
    `START wait <run dir> aggregator` the same way. Its output is `<run dir>/summary.md`, in Russian.
 4. **Ask.** `START ask <run dir>` writes `<run dir>/ask.md`: the "fix did not hold" lines and the short
-   numbered line of each top-5 item, marked "фиксер: <repos>" or "вручную" from the aggregator's routing
+   numbered line of each top-5 item, marked "[фиксер: <repos>]" or "[вручную]" from the aggregator's routing
    ([references/fixer-brief.md](references/fixer-brief.md) says how). Ask the owner exactly that text,
    which ends with the question:
    - you are an Orca worker (your prompt has a preamble with Task and Dispatch IDs):
@@ -86,8 +86,8 @@ to answer the mail a wait shows you.
      `orca orchestration ask`;
    - otherwise: show the printed text in this chat.
    Then stop the turn and wait for the answer (numbers, "all", or "none"). An empty top 5 asks
-   nothing: go to step 6.
-5. **Fix.** `START fixers <run dir> <approved numbers>` in one call: one fixer per `репо` line of each
+   nothing, and "none" applies nothing: go to step 6.
+5. **Fix.** `START fixers <run dir> <approved numbers>` in one call, from the items `START ask` showed: one fixer per `репо` line of each
    approved item, in that repo. It prints each item's "вручную" lines: they go to the owner in the last
    message (`START` also keeps them in `workers.json`, `manual`). Then `START wait <run dir> fixers`. When a fixer reports, append its `fix:` line to
    `summary.md` ([references/fixer-brief.md](references/fixer-brief.md), "Recording the outcome"); the

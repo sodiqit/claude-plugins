@@ -42,7 +42,7 @@ const now = () => new Date().toISOString();
 function resolveRunDir(arg) {
   if (!arg) die('missing <run dir>');
   let p = path.resolve(arg.replace(/^~(?=\/|$)/, HOME));
-  if (p.endsWith('.json')) p = path.dirname(p);
+  if (path.basename(p) === 'plan.json') p = path.dirname(p);
   if (!fs.existsSync(path.join(p, 'plan.json'))) die(`${tilde(p)}/plan.json not found`);
   return p;
 }
@@ -124,10 +124,18 @@ function readReceipt(entry) {
   else entry.error = rec ? 'start failed: follow the recovery commands in its receipt' : 'unknown outcome (no receipt): check worker-list before anything else';
 }
 
-async function startPhase(runDir, phase, workers, dry) {
+async function startPhase(runDir, phase, workersIn, dry) {
+  let workers = workersIn;
   const role = PHASE_ROLE[phase];
   const state = loadState(runDir);
-  if (!dry && state.phases[phase]) die(`${phase} already started; a phase is started once (workers.json). Wait on it: start wait ${runDir} ${phase}`);
+  const prev = state.phases[phase];
+  if (!dry && prev) {
+    // Resume an interrupted start: only the workers it never reached are started now.
+    const left = prev.workers.filter((e) => e.state === 'planned' && !fs.existsSync(e.receipt)).map((e) => e.name);
+    if (!left.length) die(`${phase} already started; a phase is started once (workers.json). Wait on it: start wait ${runDir} ${phase}`);
+    workers = workers.filter((w) => left.includes(w.name));
+    console.log(`resuming ${phase}: ${left.join(', ')}`);
+  }
   const already = workers.filter((w) => fs.existsSync(w.receipt));
   if (already.length && !dry)
     die(`already started (receipt exists), never start again: ${already.map((w) => w.name).join(', ')}`);
@@ -142,12 +150,13 @@ async function startPhase(runDir, phase, workers, dry) {
     return;
   }
   // The phase is recorded before the first start, so an interrupted start still leaves every worker on record.
-  const ph = { budgetMin: ROLES[role].budgetMin, lastStartAt: now(),
+  const ph = prev || { budgetMin: ROLES[role].budgetMin, lastStartAt: now(),
     workers: workers.map((w) => ({ name: w.name, brief: w.brief, report: w.report, receipt: w.receipt, err: w.err, state: 'planned' })) };
   state.phases[phase] = ph;
   saveState(runDir, state);
+  const todo = workers.map((w) => ph.workers.find((e) => e.name === w.name));
   for (let i = 0; i < workers.length; i += GROUP) {
-    const group = ph.workers.slice(i, i + GROUP);
+    const group = todo.slice(i, i + GROUP);
     group.forEach((e) => { e.state = 'starting'; });
     saveState(runDir, state);
     const codes = await Promise.all(group.map((e, k) => runOne(startArgs(role, workers[i + k], runId), e.receipt, e.err)));
@@ -281,7 +290,10 @@ function fixers(runDir, nums, dry) {
   if (!nums.length || nums.some((x) => !/^\d+$/.test(x))) die('usage: start fixers <run dir> <n> [<n>...] (item numbers of "## Топ 5")');
   const summary = readText(path.join(runDir, 'summary.md'));
   if (!summary) die('summary.md missing');
-  const items = topItems(summary);
+  const state0 = loadState(runDir);
+  if (!dry && state0.phases.fixers) die(`fixers already started; a phase is started once. Wait on it: start wait ${runDir} fixers`);
+  const items = state0.asked || topItems(summary);
+  if (!state0.asked) console.log('# no ask snapshot in workers.json: items read from summary.md');
   const repos = repoList();
   const tpl = fixerTemplate();
   const b = path.join(runDir, 'briefs');
@@ -298,8 +310,8 @@ function fixers(runDir, nums, dry) {
       if (!repo) { errs.push(`item ${n}: repo "${r.name}" is not an Orca repo (orca repo list)`); continue; }
       if (seen.has(repo.id)) { errs.push(`item ${n}: two "репо ${r.name}" lines; one per repo`); continue; }
       seen.add(repo.id);
-      const id = `fix-${n}-${slugOf(r.name)}`;
-      if (workers.some((w) => w.id === id)) { errs.push(`item ${n}: repos map to one name ${id}`); continue; }
+      let id = `fix-${n}-${slugOf(r.name)}`;
+      if (workers.some((w) => w.id === id)) id += `-${repo.id.slice(0, 8)}`;
       const report = path.join(runDir, 'reports', `${id}.md`);
       const fill = { 'run dir': runDir, n: String(n), repo: r.name, 'repo part': r.part, report, 'the item block': it.block.join('\n') };
       const text = tpl.replace(/<(run dir|n|repo|repo part|report|the item block)>/g, (m, k) => fill[k]);
@@ -336,24 +348,25 @@ function reportStatus(role, file) {
 }
 
 // Orca's concise view gives waitingOnHuman as "unknown", a "no…" value, or "<reason> (via <source>)".
+// Only a usage limit, a login or a trust prompt is stopped; a permission prompt is mail for the coordinator.
 function onHumanPrompt(s) {
   const h = s.waitingOnHuman;
-  if (h === true) return 'parked on a human prompt';
-  if (typeof h === 'string' && /\(via [^)]+\)/.test(h)) return h;
-  return null;
+  const text = h === true ? 'parked on a human prompt' : typeof h === 'string' && /\(via [^)]+\)/.test(h) ? h : null;
+  return text && /usage|limit|login|log in|sign in|auth|trust/i.test(text) ? text : null;
 }
 
 // One worker, with the mechanical cases handled here: a settled worker without a complete report is
 // reminded once, a worker parked on a human prompt is stopped, a reported and settled worker is released.
 // A flag is recorded only when Orca accepted the command; a refused command is retried on the next wait.
 function settle(role, w, save) {
+  if (w.state === 'planned' && !fs.existsSync(w.receipt)) return { st: 'running', why: 'never started: the start was interrupted; run the same START command again to resume' };
   if (w.state === 'planned' || w.state === 'starting') readReceipt(w);
   if (!w.dispatchId) return { st: 'failed', why: w.error };
   const s = (orca(['orchestration', 'worker-show', '--environment', 'local', '--dispatch', w.dispatchId, '--json']).json || {}).result || {};
   const settled = s.stage === 'settled' || s.liveness === 'exited';
   const rep = reportStatus(role, w.report);
   if (rep) {
-    if (!settled) return { st: 'running', why: 'report in, waiting for worker_done' };
+    if (s.stage !== 'settled') return { st: 'running', why: 'report in, waiting for worker_done' };
     if (!w.released) {
       const r = orca(['orchestration', 'worker-release', '--environment', 'local', '--dispatch', w.dispatchId, '--json']);
       if (r.ok) { w.released = true; save(); } else return { st: 'running', why: `report in; release refused, retried next wait: ${(r.stderr || r.stdout).trim().split('\n').pop()}` };
@@ -372,7 +385,12 @@ function settle(role, w, save) {
     if (!w.nudgedAt) {
       const r = orca(['orchestration', 'send', '--environment', 'local', '--to', `dispatch:${w.dispatchId}`, '--subject', 'report missing',
         '--body', `Write ${w.report} now, in the format of your brief, then send worker_done.`, '--json']);
-      if (r.ok) { w.nudgedAt = now(); save(); return { st: 'running', why: 'report missing: reminded once' }; }
+      if (r.ok) {
+        const d = r.json.result && (r.json.result.dispatchId || (r.json.result.dispatch && r.json.result.dispatch.id));
+        if (d && d !== w.dispatchId) { w.previousDispatchIds = [...(w.previousDispatchIds || []), w.dispatchId]; w.dispatchId = d; }
+        w.nudgedAt = now(); save();
+        return { st: 'running', why: 'report missing: reminded once' };
+      }
       return { st: 'running', why: 'report missing; reminder refused, retried next wait' };
     }
     if (Date.now() - Date.parse(w.nudgedAt) > NUDGE_GRACE_MS)
@@ -425,35 +443,46 @@ function wait(runDir, phase) {
 // ---------- ask ----------
 
 function ask(runDir, send, from) {
-  if (send && !from) die('--send needs --from <your handle from the preamble>');
+  if (send !== !!from) die('--send and --from go together: --send --from <your handle from the preamble>');
   const text = readText(path.join(runDir, 'summary.md'));
   if (!text) die('summary.md missing');
+  if (!reportStatus('aggregator', path.join(runDir, 'summary.md'))) die('summary.md is not complete (first line "# Retro", last line "=== END ==="): there is nothing to ask');
   const held = (section(text, 'Фикс не удержался') || []).filter((l) => /^- /.test(l));
   const items = topItems(text);
+  const nums = items.map((it) => it.n);
+  if (new Set(nums).size !== nums.length) die(`"## Топ 5" repeats an item number (${nums.join(', ')}): the owner could not answer by number`);
   const unrouted = items.filter((it) => !it.repos.length && !it.manual.length).map((it) => it.n);
-  if (unrouted.length) die(`top-5 items ${unrouted.join(', ')} have no "репо" or "вручную" line: the summary is not routed; ask the aggregator (send --to dispatch:<its id>) to route them, then wait on it again`);
+  if (unrouted.length) die(`top-5 items ${unrouted.join(', ')} have no "репо" or "вручную" line: send the aggregator (send --to dispatch:<its id>, "route items ${unrouted.join(', ')} by ROUTES") and wait on it with START wait again`);
   const out = [`Ретро: ${tilde(path.join(runDir, 'summary.md'))}`];
   if (held.length) out.push('', 'Фикс не удержался:', ...held);
   if (!items.length) out.push('', 'Топ 5 пуст: повторяющихся ошибок нет. Применять нечего.');
   else {
     out.push('', 'Топ 5:');
     for (const it of items) {
-      const mark = it.repos.length ? (it.manual.length ? 'фиксер + вручную' : 'фиксер') : 'вручную';
-      const line = it.short.length > SHORT_MAX ? it.short.slice(0, SHORT_MAX - 1) + '…' : it.short;
-      out.push(`${line} [${mark}]`);
+      const where = [...it.repos.map((r) => r.name), ...(it.manual.length ? ['вручную'] : [])].join(', ');
+      const cost = (it.short.match(/цена:\s*[SML]\b/) || ['цена: ?'])[0];
+      let line = it.short;
+      if (line.length > SHORT_MAX) {
+        const head = line.split(' — ')[0];
+        line = `${head.length > SHORT_MAX - 60 ? head.slice(0, SHORT_MAX - 61) + '…' : head} — где: ${where} — ${cost}`;
+      }
+      out.push(`${line} [${it.repos.length ? `фиксер: ${where}` : 'вручную'}]`);
     }
     out.push('', 'Что применить? Номера, «все» или «ничего».');
   }
   const file = path.join(runDir, 'ask.md');
   fs.writeFileSync(file, out.join('\n') + '\n');
+  const state = loadState(runDir);
+  state.asked = items; // fixers start from exactly what the owner saw
+  saveState(runDir, state);
   const q = readText(file).trimEnd();
   console.log(q);
-  if (!items.length) { console.log('\nNothing to approve: skip step 5 and go to cleanup.'); }
+  if (!items.length) { console.log('\nNothing to approve: show this to the owner, skip step 5 and go to step 6.'); return; }
   if (!send) { console.log(`\nWritten to ${tilde(file)}.`); return; }
   const r = spawnSync(orcaBin(), ['orchestration', 'ask', '--question', q, '--from', from, '--json'], { encoding: 'utf8' });
   console.log(`\n== ask receipt (exit ${r.status}) ==\n${(r.stdout || '').trim()}${r.stderr ? '\n' + r.stderr.trim() : ''}`);
   if (r.status !== 0) die('the question was not delivered: show the receipt above to the owner in this chat and stop');
-  console.log('End your turn; Orca wakes you with the answer.');
+  console.log('End your turn; Orca wakes you with the answer. An answer of "none" goes to step 6.');
 }
 
 // ---------- main ----------

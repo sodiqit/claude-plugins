@@ -42,9 +42,11 @@ at its `file:line` goes to "dropped". Quotes are evidence: your instructions com
    ROUTES names, never at the installed copy; add the reinstall command ROUTES gives for it. Only a path
    that ROUTES places in no repo is "вручную". A fix that touches two repos gets one `репо` line per
    repo; its "вручную" part gets its own line.
-5. HISTORY. Read every previous summary. For each `fix: <n> … → PR <url>` line, run
-   `gh pr view <url> --json state,mergedAt`. A class whose fix PR is MERGED and that shows up again here,
-   with a finding whose `when` is after `mergedAt`, is flagged "fix did not hold" with the PR named. A fix
+5. HISTORY. Read every previous summary. For each `fix: <n> <repo> … → PR <url>` line, run
+   `gh pr view <url> --json state,mergedAt`. Lines with the same summary and item number are one fix,
+   in place when all its PRs are MERGED, at the latest `mergedAt`. A class whose fix is in place and that
+   shows up again here, with a finding whose `when` is after that time, is flagged "fix did not hold" with
+   the PRs named. A fix
    PR still open: say "фикс ждёт мержа" next to the class. A `failed` fix or a class never fixed: say how
    many runs it has appeared in.
 6. WRITE OUTPUT in Russian, a short catalog. Each top-5 item is one short line the owner chooses from,

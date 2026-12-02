@@ -5,8 +5,8 @@
 The aggregator routed every file of a top-5 fix (its brief, step ROUTE): each `репо <repo>:` line under
 an item is one fixer in that Orca repo; each `вручную:` line is a change the owner makes by hand. An
 installed zavod skill (`~/.agents/skills/<name>/…`) is a `репо` line on its source in the plugins repo,
-so it gets a fixer like any other repo file. `START ask` marks each item from these lines: "фиксер:
-<repos>", "+ вручную", or "вручную" alone.
+so it gets a fixer like any other repo file. `START ask` marks each item from these lines:
+"[фиксер: <repos>[, вручную]]" or "[вручную]".
 
 An item touching two repos gets two fixers, one per repo, each changing only its own repo's part; its
 `вручную` line goes to the owner separately, in the last message.
@@ -21,20 +21,20 @@ For each approved item it fills the brief below once per `репо` line into
 `briefs/fix-<n>-<repo>.md`, resolves the repo with `orca repo list`, and starts one fixer per brief
 with the fixer row of the skill's hard-rules table. It prints each item's `вручную` lines: they go to
 the owner. An item with no
-`репо` line starts nothing and is named in the error. Then `START wait <run dir> fixers`, as in
+`репо` line starts no fixer: its `вручную` lines are printed and kept, and the step succeeds. Then `START wait <run dir> fixers`, as in
 [orca.md](orca.md). A fixer's worktree is removed (`ORCA worktree rm --worktree <selector>`) once its PR
 is merged or closed.
 
 ## Recording the outcome
 
-Append one line per fixer to `summary.md`, before its `=== END ===`, from its report
-`reports/fix-<n>-<repo>.md`:
+Each fixer report has a `- fix:` line. Copy it, without the leading `- `, into `summary.md` before
+its `=== END ===`:
 
 - `fix: <n> <repo> <class> → PR <url> (open)` — the PR is open; the next run's aggregator checks its state.
 - `fix: <n> <repo> <class> → failed: <reason>` — nothing landed.
 
-Only a merged PR counts as a fix that can "not hold". The aggregator checks `gh pr view <url> --json
-state` for each `fix:` line it reads.
+The next aggregator reads the `fix:` lines of one item together: the item's fix is in place only when
+every one of its PRs is merged.
 
 ## The brief
 
@@ -83,6 +83,7 @@ REPORT — write <report>:
   - change: <one line>
   - proof: <the command; it failed on the past case: yes/no; it passes now: yes/no>
   - after merge: <the reinstall command, or "nothing">
+  - fix: fix: <n> <repo> <the item's class> → PR <url> (open)   or   fix: <n> <repo> <class> → failed: <why>
   last line: === END ===
 Then worker_done with --report-path <that file>; outcome succeeded for PR_OPEN, failed otherwise.
 ```
