@@ -39,6 +39,6 @@ zavod follows the conventions of [mattpocock/skills](https://github.com/mattpoco
 
 - Every skill is user-invoked (`disable-model-invocation: true` in SKILL.md plus `policy.allow_implicit_invocation: false` in `agents/openai.yaml`) or model-invoked (neither). Keep the two in sync. A user-invoked description is a one-line human summary; a model-invoked one keeps its trigger phrases.
 - Every skill has `agents/openai.yaml` beside its SKILL.md with `interface.display_name` and `interface.short_description`.
-- A skill that runs another says `Call the Skill tool with "<name>"`, with the bare name and no `zavod:` prefix; slash mentions are bare too (`/orchestrate-orca`). Only a model-invoked skill can be called this way.
+- A skill that runs another says `Call the Skill tool with "zavod:<skill>"` (Matt's form, but qualified), and slash mentions are qualified too (`/zavod:orchestrate-orca`): Claude Code bundles its own `code-review` that shadows the bare name, and Codex lists plugin skills with the `zavod:` prefix. Only a model-invoked skill can be called this way.
 - A new skill goes into the `skills` list of `plugins/zavod/.claude-plugin/plugin.json`.
 - No `version` in SKILL.md frontmatter.

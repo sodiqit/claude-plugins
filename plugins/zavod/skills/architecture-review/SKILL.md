@@ -23,14 +23,14 @@ Two modes. The input decides which one: code means Change, a spec without code m
 | **Change** | a range of commits (base..head); after a repair, the repair range and the previous findings | proven findings, GAP lines and an FYI section |
 | **Plan** | a spec before approval | the architecture map |
 
-The callers are a review round (beside `code-review`), an evaluator (its first pass and its re-probe after a
+The callers are a review round (beside `zavod:code-review`), an evaluator (its first pass and its re-probe after a
 repair) and the last round of a spec. Each names the mode in its brief. A review and an evaluator get the
 same findings by the same threshold ([Threshold](#threshold)); only the first line of the report differs,
 and the caller's brief sets it.
 
-This skill covers the Architecture axis only. It never calls the Skill tool with "code-review": the caller runs
-`code-review` once and this skill beside it. If the user asks you directly for a full code review and no
-caller does this, you are the caller: call the Skill tool with "code-review" once, run the Change mode beside it, and join
+This skill covers the Architecture axis only. It never calls the Skill tool with "zavod:code-review": the caller runs
+`zavod:code-review` once and this skill beside it. If the user asks you directly for a full code review and no
+caller does this, you are the caller: call the Skill tool with "zavod:code-review" once, run the Change mode beside it, and join
 the reports.
 
 With previous findings, Change mode does two things. First, it rules on each previous finding against the
