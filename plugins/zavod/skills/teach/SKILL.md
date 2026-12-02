@@ -1,7 +1,6 @@
 ---
 name: teach
-description: Teach the user a new skill or concept, within this workspace.
-disable-model-invocation: true
+description: "Teach the user a topic as a multi-session course kept in a teaching workspace of lessons, reference sheets and learning records. Use when the user wants to start or resume learning a topic over several sessions, not for a one-off explanation."
 argument-hint: "What would you like to learn about?"
 ---
 
