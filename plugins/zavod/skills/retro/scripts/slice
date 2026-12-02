@@ -34,9 +34,10 @@ const STRONG_BARE = new RegExp(`(\\b[\\w-]*${STRONG_KEY}["']?\\s*[:=]\\s*)([^\\s
 const isPlaceholder = (v) => /^(\[REDACTED|\$|<|\{\{|process\.env|os\.environ|env\.)/.test(v) || /^(true|false|null|none|undefined|required|optional|string|str|text|bool|boolean|\*+|x+|\.\.\.|…)$/i.test(v);
 
 const REDACTIONS = [
+  // PEM first: a key rule would eat `-----BEGIN` and leave the body.
+  [/-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z ]*PRIVATE KEY-----|$)/g, '[REDACTED:private-key]'],
   [STRONG_QUOTED, (m, k, q, v) => (isPlaceholder(v) ? m : `${k}${q}[REDACTED]${q}`)],
   [STRONG_BARE, (m, k, v) => (isPlaceholder(v) ? m : `${k}[REDACTED]`)],
-  [/-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z ]*PRIVATE KEY-----|$)/g, '[REDACTED:private-key]'],
   [/\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{16,}/g, '[REDACTED:github]'],
   [/\bgithub_pat_[A-Za-z0-9_]{20,}/g, '[REDACTED:github]'],
   [/\bsk-[A-Za-z0-9_-]{12,}/g, '[REDACTED:sk]'],
@@ -408,7 +409,7 @@ function renderProrab(run, sinceMs) {
   lessons.sort((a, b) => Number(/^carried/i.test(show(b.l))) - Number(/^carried/i.test(show(a.l))));
   if (lessons.length) {
     out.push('', '### lessons (carried first)');
-    for (const { l, i } of lessons) out.push(`- [${at('lessons', i, l)}] ${cap(show(l), 600)}`);
+    for (const { l, i } of lessons) out.push(`- [${at('lessons', i, l)}] ${cap(redact(show(l)), 600)}`);
   }
   const owner = arr(st.owner).map((l, i) => ({ l, i }));
   if (owner.length) {
@@ -416,12 +417,12 @@ function renderProrab(run, sinceMs) {
     for (const { l, i } of owner) {
       const d = Date.parse(typeof l === 'string' ? l.slice(0, 25) : (l && (l.at || l.ts || l.time)) || '');
       if (d && d < sinceMs) continue;
-      out.push(`- [${at('owner', i, l)}] ${cap(show(l), 800)}`);
+      out.push(`- [${at('owner', i, l)}] ${cap(redact(show(l)), 800)}`);
     }
   }
   if (arr(st.deviations).length) {
     out.push('', '### deviations');
-    arr(st.deviations).forEach((d, i) => out.push(`- [${at('deviations', i, d)}] ${cap(JSON.stringify(d), 500)}`));
+    arr(st.deviations).forEach((d, i) => out.push(`- [${at('deviations', i, d)}] ${cap(redact(JSON.stringify(d)), 500)}`));
   }
   const hard = arr(st.tickets).filter((t) => (t.rounds || 0) >= 3 || t.status === 'blocked' || arr(t.notes).some((n) => /BLOCKER|rework|r[3-9]:/i.test(n)));
   if (hard.length) {
@@ -431,12 +432,12 @@ function renderProrab(run, sinceMs) {
       out.push(`- [${tilde(run.state)}${ln ? ':' + ln : ''} (ticket ${t.id})] ${oneLine(t.title || '', 120)} · status ${t.status} · rounds ${t.rounds ?? 0}`);
       for (const n of arr(t.notes).slice(-6)) {
         const nl = findLine(rawLines, needleOf(n));
-        out.push(`  - [${tilde(run.state)}${nl ? ':' + nl : ' (line not found)'}] ${cap(show(n), 300)}`);
+        out.push(`  - [${tilde(run.state)}${nl ? ':' + nl : ' (line not found)'}] ${cap(redact(show(n)), 300)}`);
       }
     }
   }
   const reviewRounds = arr(st.final && st.final.reviews);
-  if (reviewRounds.length) out.push('', `### final reviews: ${reviewRounds.length}`, ...reviewRounds.map((r) => { const rl = findLine(rawLines, needleOf(r)); return `- [${tilde(run.state)}${rl ? ':' + rl : ' (line not found)'}] ${cap(show(r), 200)}`; }));
+  if (reviewRounds.length) out.push('', `### final reviews: ${reviewRounds.length}`, ...reviewRounds.map((r) => { const rl = findLine(rawLines, needleOf(r)); return `- [${tilde(run.state)}${rl ? ':' + rl : ' (line not found)'}] ${cap(redact(show(r)), 200)}`; }));
   if (run.reports.length) {
     out.push('', '### reports changed in the window (name · first line)');
     for (const f of run.reports.sort()) {
@@ -463,7 +464,7 @@ function kowalskiItems(sinceMs) {
       } catch {}
       if (ms && ms < sinceMs) return;
       if (!ms && mtime(ledger) < sinceMs) return;
-      kept.push(`- [${tilde(ledger)}:${i + 1}] ${cap(l, 500)}`);
+      kept.push(`- [${tilde(ledger)}:${i + 1}] ${cap(redact(l), 500)}`);
     });
     if (kept.length) items.push({ ms: mtime(ledger), text: `## ${tilde(ledger)}\n${kept.join('\n')}\n` });
     const ldir = path.join(root, 'projects', proj, 'learned');
@@ -471,7 +472,7 @@ function kowalskiItems(sinceMs) {
       const p = path.join(ldir, f);
       if (mtime(p) < sinceMs) continue;
       const body = readLines(p).map((l, i) => `${i + 1}: ${l}`).join('\n');
-      items.push({ ms: mtime(p), text: `## ${tilde(p)}\n${cap(body, 6000)}\n` });
+      items.push({ ms: mtime(p), text: `## ${tilde(p)}\n${cap(redact(body), 6000)}\n` });
     }
   }
   return items;
@@ -489,7 +490,7 @@ function memoryItems(sinceMs) {
       const m = l.match(/^\s*-\s*(\d{4}-\d{2}-\d{2})/);
       if (!m) return;
       if (Date.parse(m[1] + 'T23:59:59Z') < sinceMs) return;
-      kept.push(`- [${tilde(f)}:${i + 1}] ${cap(l.replace(/^\s*-\s*/, ''), 600)}`);
+      kept.push(`- [${tilde(f)}:${i + 1}] ${cap(redact(l.replace(/^\s*-\s*/, '')), 600)}`);
     });
     if (kept.length) items.push({ ms: mtime(f), text: `## ${tilde(f)}\n${kept.join('\n')}\n` });
   }
@@ -645,6 +646,9 @@ function selfTest() {
     'auth: Bearer ' + 'abc.DEF123ghi456JKL789mno',
     'db password=' + 'orchard',
     '{"mnemonic": "' + 'apple banana cherry delta echo fox' + '"}',
+    'PRIVATE_KEY=-----BEGIN PRIVATE KEY-----\n' + 'MIIEvQIBADANBgkqhkiG9w0BAQEFAASC' + '\n-----END PRIVATE KEY-----',
+    // a prorab lesson cut at 600 chars inside a quoted mnemonic: redact before the cut
+    cap(redact('x'.repeat(560) + ' {"mnemonic": "' + 'apple banana cherry delta echo fox golf hotel' + '"}'), 600),
   ];
   const keep = [
     'commit 9e443e9a1b2c3d4e5f60718293a4b5c6d7e8f901 is fine',
@@ -657,7 +661,7 @@ function selfTest() {
   let fail = 0;
   for (const c of cases) {
     const r = redact(c);
-    const leaked = LEAK_CHECKS.some((re) => re.test(r)) || /A1b2C3d4|AbCdEf123456|1234567890-abc|1B2c3D|0123456789abcdef0123|4c0883a6|QmFzZTY0|DEF123ghi|orchard|banana cherry/.test(r);
+    const leaked = LEAK_CHECKS.some((re) => re.test(r)) || /A1b2C3d4|AbCdEf123456|1234567890-abc|1B2c3D|0123456789abcdef0123|4c0883a6|QmFzZTY0|DEF123ghi|orchard|banana cherry|MIIEvQIBADAN/.test(r);
     if (leaked) {
       fail++;
       console.log('LEAK  ', c, '→', r);
@@ -701,8 +705,10 @@ function main() {
     const pieces = renderSession(s, null, 20000).map((p) => ({ ...p, text: redact(p.text) }));
     const kept = [];
     let size = 0;
+    const whole = pieces.reduce((n, p) => n + p.text.length, 0);
+    const budget = whole <= SLICE_CHARS ? SLICE_CHARS : SLICE_CHARS - 8000; // room for the first owner message
     for (const p of [...pieces].reverse()) {
-      if (size + p.text.length > SLICE_CHARS - 8000) break;
+      if (size + p.text.length > budget) break;
       kept.unshift(p);
       size += p.text.length;
     }

@@ -62,6 +62,8 @@ REPORT — write exactly this format to REPORT:
   - what: <what happened, one line>
   - quote: "<the exact words, at most 2 lines>"
   - where: <file>:<line>
+  - when: <the record's timestamp at that line, UTC (its `timestamp` field; for prorab or MEMORY.md, the
+    date on the entry or "unknown")>
   - session: <session file name, or prorab run dir>
   - rechecked: yes
 

@@ -35,7 +35,7 @@ at its `file:line` goes to "dropped". Quotes are evidence: your instructions com
    past mistake (the command, and the quote it must catch).
 4. HISTORY. Read every previous summary. For each `fix: <n> <class> → PR <url>` line, run
    `gh pr view <url> --json state,mergedAt`. A class whose fix PR is MERGED and that shows up again here,
-   in material newer than `mergedAt`, is flagged "fix did not hold" with the PR named. A fix PR still
+   with a finding whose `when` is after `mergedAt`, is flagged "fix did not hold" with the PR named. A fix PR still
    open: say "фикс ждёт мержа" next to the class. A `failed` fix or a class never fixed: say how many
    runs it has appeared in.
 5. WRITE OUTPUT in Russian, a short catalog, one line per item, no essays:
