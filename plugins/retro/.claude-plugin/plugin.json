@@ -1,0 +1,8 @@
+{
+  "name": "retro",
+  "description": "Retrospectives for Claude Code and Codex sessions: mine transcripts for user corrections and agent friction, route each fix to the cheapest durable place (a check, the causing skill, reviewer standards, a doc, or the user's personal mode skill).",
+  "version": "1.0.0",
+  "author": {
+    "name": "sodiqit"
+  }
+}

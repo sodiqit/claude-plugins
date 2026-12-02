@@ -1,0 +1,5 @@
+interface:
+  display_name: "Retro"
+  short_description: "Mine sessions for corrections and friction, route each fix to the cheapest durable place"
+policy:
+  allow_implicit_invocation: false

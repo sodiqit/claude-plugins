@@ -22,6 +22,7 @@ Browse and manage installed plugins with `/plugin`.
 | `rfc` | RFC document generation — interview, codebase exploration, structured output. |
 | `essentials` | Everyday workflow skills — planning, decision-making, critical thinking. |
 | `devops` | Containerization & deployment skills — Docker multi-stage builds, image optimization, security hardening, Compose orchestration. |
+| `retro` | Session retrospectives for Claude Code and Codex — mine corrections and friction, route each fix to a check, skill, standard, doc, or your personal mode skill. |
 
 ## Layout
 
