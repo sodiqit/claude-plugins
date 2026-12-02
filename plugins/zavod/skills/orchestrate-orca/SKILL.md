@@ -53,7 +53,7 @@ this machine, and nothing here knows a particular repository.
   Default: the profile's `evaluator` slot, else **claude**, with the model and the effort that the
   ticket's depth gives. Light mode starts no evaluator, so there the flag does nothing.
 - `--reviewer <agent>[:<model>][:<effort>]` — which agent runs the code reviews (the batch reviews of light
-  mode and the final review). Default: the profile's `reviewer` slot, else **claude**, on `opus` at `high`.
+  mode and the final review). Default: the profile's `reviewer` slot, else **claude**, on `opus` at `medium`.
 - `--brain <agent>[:<model>][:<effort>]` — the coordinator itself: the Stage 2 session and every successor
   after a rotation ([Brain launch](#brain-launch)). Default: `claude` on the launcher's own model and effort.
 - `--resume` — continue a run from its recorded state; the second stage below always carries it.
@@ -370,11 +370,12 @@ without a rotation.
    orca orchestration worker-start --task <task id> --worktree new-child \
      --name <feature branch>-<nn>-<slug> --base-branch <feature branch> \
      --display-name "PR <k>/<N>: <ticket title>" --comment "r1 · executor" \
-     --setup run --agent claude --model <sonnet|opus> --effort <medium|high> --timeout-ms 1800000 --json
+     --setup run --agent claude --model <sonnet|opus> --effort medium --timeout-ms 1800000 --json
    ```
 
-   Effort follows the ticket's model: `sonnet` at `medium`, `opus` at `high` — a ticket judged hard enough
-   for `opus` is not saved on thinking. Orca takes no `--model` or `--effort` with `--terminal`, so a rework
+   Effort is `medium` for both models: `sonnet` at `medium`, `opus` at `medium`. Every role in this skill
+   defaults to `medium` except the evaluator, which keeps `high` at `mandatory` depth (owner's choice,
+   2026-11-29: `high` burns tokens); elsewhere `high` only when a flag names it. Orca takes no `--model` or `--effort` with `--terminal`, so a rework
    round in the same terminal keeps the first launch's effort: r1 decides it for every round. A fresh worker
    for a later round gets the same pair again.
 
@@ -721,12 +722,12 @@ mode a green integration gate is followed by the batch review (Light mode, below
 after it.
 
 **Every repair worker** — a red integration gate, a red final gate, a review's blocker, in either mode — is
-`opus` at `high` in the feature worktree. It fixes what the gate or the review found, and in light mode nothing
+`opus` at `medium` in the feature worktree. It fixes what the gate or the review found, and in light mode nothing
 reviews its work again:
 
 ```text
 orca orchestration worker-start --spec-file <repair brief path> --task-title "<batch <id> | final> repair r<n>" \
-  --worktree current --agent claude --model opus --effort high --json
+  --worktree current --agent claude --model opus --effort medium --json
 ```
 
 ## The final gate
@@ -763,7 +764,7 @@ Record each finished step in `final` of `state.json`.
      --worktree current --agent <claude|codex> [--model <id> --effort <level>] --json
    ```
 
-   For `claude` the default pair is `opus` at `high`, and a part that the value names replaces it. For
+   For `claude` the default pair is `opus` at `medium`, and a part that the value names replaces it. For
    `codex` pass only what the value gives (An agent value, above): with neither part it runs on the model
    and the effort of the owner's Codex config, and a Claude model name means nothing to it. The brief is the
    same text for both. `zavod:code-review` and `zavod:architecture-review` ship in this plugin; an agent that
@@ -776,7 +777,7 @@ Record each finished step in `final` of `state.json`.
 4. **Summary** — once the range is final (the review's repair has landed, completeness added nothing), one
    summary worker in the feature worktree over `origin/<base>..HEAD`, read-only, briefed from
    `references/briefs.md`: `worker-start --spec-file <summary brief path> --task-title "final summary"
-   --worktree current --agent claude --model opus --effort high --json`. Report to
+   --worktree current --agent claude --model opus --effort medium --json`. Report to
    `reports/final-summary.md`: the `Summary` view and the `Merge danger` of the whole feature, drawn from
    the diff you do not read.
 5. Parent card: `--workspace-status in-review --comment "<N>/<N> merged · gate green · report <path>"`.
