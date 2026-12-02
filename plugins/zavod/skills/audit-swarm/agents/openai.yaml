@@ -1,0 +1,5 @@
+interface:
+  display_name: "Audit Swarm"
+  short_description: "Multi-method, multi-model security audit through Orca"
+policy:
+  allow_implicit_invocation: false

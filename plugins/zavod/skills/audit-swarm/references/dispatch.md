@@ -1,0 +1,44 @@
+# Dispatch protocol
+
+Every agent of a swarm run that is not a native subagent is an Orca worker started this way. The lane lead
+and the coordinator both use it. `<dir>` is the directory that owns the worker: the lane directory for a
+lane worker, the run directory for a lead or the judge.
+
+## Models
+
+| Short   | `--agent` | `--model`         | `--effort` |
+| ------- | --------- | ----------------- | ---------- |
+| `opus`  | `claude`  | `claude-opus-5-5` | `high`     |
+| `fable` | `claude`  | `claude-fable-5-2`| `xhigh`    |
+| `sol`   | `codex`   | `gpt-6.2-sol`     | `high`     |
+| `astra` | `codex`   | `gpt-6.2-astra`   | `high`     |
+
+A roster value is a short name or `<agent>:<model>:<effort>`. Before the first start, check that each Codex
+model is in `codex debug models`. Replace a missing one with the newest model of the same line and record the
+change in `<dir>/NOTES.md`.
+
+## Steps for one worker
+
+1. **Id**: `<role>-<short>-<nn>`, lowercase, for example `hunt-sol-03`, `vote-astra-01`.
+2. **Brief**: write `<dir>/briefs/<id>.md`: [worker-brief.md](worker-brief.md) with its placeholders filled,
+   then the method's prompt for that role, assembled exactly as the method says (verbatim blocks included).
+3. **Scratch**: create `<dir>/agents/<id>/scratch/`.
+4. **Start**:
+   `orca orchestration worker-start --spec-file <dir>/briefs/<id>.md --task-title "<run>/<lane> <id>" --worktree path:<workspace> --agent <agent> --model <model> --effort <effort> --json`.
+   Keep at most 4 of your workers running at one time. Start every independent worker up to that cap, then
+   end your turn. Orca wakes you; never poll.
+5. **Result**: on `worker_done`, read the result file the brief named. Copy its exact bytes to
+   `<dir>/results/<id>.<ext>`. A missing or unparsable result is **malformed**: apply the method's rule for
+   a malformed or failed agent.
+6. **Transcript**:
+   `node <skill>/scripts/save-transcript.mjs "<marker>" <dir>/transcripts/<id>`. The marker is a text that
+   only this worker's brief holds: `<dir>/agents/<id>/scratch/` for a lane worker, the first heading line of
+   the brief for a lead (`` Lane lead: `<lane>`, run `<run_dir>` ``) or the judge
+   (`` Judge of swarm run `<run_dir>` ``).
+   A failure here goes to `NOTES.md`; it never stops the run.
+7. **Log**: append one JSON line to `<dir>/dispatches.jsonl`: `id`, `role`, `agent`, `model`, `effort`,
+   `dispatch_id`, `scope` (units, focus area or candidate ids), `outcome` (`ok`, `malformed`, `failed`,
+   `lost`), `started_at`, `ended_at`.
+
+A worker that stops without `worker_done` gets one `orca orchestration send` to steer it. If it still does not
+report, it is `failed`.

@@ -25,6 +25,9 @@
     "./skills/architecture-review",
     "./skills/write-spec",
     "./skills/write-tickets",
-    "./skills/interactive-diagram"
+    "./skills/interactive-diagram",
+    "./skills/audit-swarm",
+    "./skills/fusion",
+    "./skills/x-search"
   ]
 }
