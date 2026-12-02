@@ -399,7 +399,9 @@ the originating document is the batch's tickets, and the scope line below is inc
 | architecture | Invoke the `zavod:architecture-review` skill in Change mode over <range> with the originating document. Proven findings are blockers; GAP lines are minor, marked GAP; out-of-scope lines are minor. | `<prefix>-architecture.md` |
 
 `<prefix>` is `reports/final-review-r<n>` or `reports/batch-<id>-review-r1`. When the profile or the rules
-name another workflow for the spec and standards axes, it replaces `zavod:code-review` in their lines.
+name another workflow for the spec and standards axes, it replaces `zavod:code-review` in their lines and
+in their FALLBACK line: the path of that workflow's instructions, or how to run it, as the profile or the
+rules give it. The bundled skill is the fallback only for an axis that invokes a zavod skill.
 
 ```
 REVIEW, DO NOT FIX. Worktree: <feature worktree>. Range: <range>. Originating document: <spec | the
@@ -413,8 +415,10 @@ ACCEPTED RISKS (the spec's risk map, verbatim): <risk: its consequence, one per 
   No finding asks for code that closes one. Code the range adds only to close one is a major finding.
 ASSIGNMENT: <the line of this axis from the table>
 Do not ask for the fixed point, the spec or the standards: all are given here. If you cannot load the
-skill, read `${CLAUDE_SKILL_DIR}/../<code-review | architecture-review>/SKILL.md` and follow it, with
-CLAUDE_SKILL_DIR set to that skill's directory in every shell that runs one of its scripts. Review only your axis.
+skill: <FALLBACK — for the zavod skill of this axis: read
+`${CLAUDE_SKILL_DIR}/../<code-review | architecture-review>/SKILL.md` and follow it, with CLAUDE_SKILL_DIR
+set to that skill's directory in every shell that runs one of its scripts; for a workflow the profile or
+the rules name: read or run it as they give it>. Review only your axis.
 No finding asks for a lint rule, a type check or a rule-file change; a rule worth proposing is one
 `Rule candidate` line at the end, for the owner.
 NO TEST REACHES THIS CODE (accepted during the run) — review each: run it where you can, read it otherwise:

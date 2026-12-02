@@ -768,7 +768,9 @@ Record each finished step in `final` of `state.json`.
    and the effort of the owner's Codex config, and a Claude model name means nothing to it. The brief is the
    same text for both. `zavod:code-review` and `zavod:architecture-review` ship in this plugin; an agent that
    cannot load one (Codex) reads `${CLAUDE_SKILL_DIR}/../<skill>/SKILL.md` and follows it, with
-   CLAUDE_SKILL_DIR set to `${CLAUDE_SKILL_DIR}/../<skill>` in every shell that runs one of its scripts.
+   CLAUDE_SKILL_DIR set to `${CLAUDE_SKILL_DIR}/../<skill>` in every shell that runs one of its scripts. When
+   the profile or the rules name another review workflow, its own instructions are the fallback of its axes
+   (`references/briefs.md`, Review workers).
 3. **Completeness** — the spec against the merged tickets: an item no ticket covers becomes a synthesized
    ticket and goes through the normal loop. Writing it in outside the loop is not allowed.
 4. **Summary** — once the range is final (the review's repair has landed, completeness added nothing), one
