@@ -234,7 +234,7 @@ METHOD — one pass at the depth above, not a first finding and not an open-ende
      try first.
   2. What the budget leaves is yours: probe whatever the diff makes you suspect, a row or not. A probe is a
      command, or a mutation of a throwaway copy — an input, a config, a guard.
-  3. ARCHITECTURE, at every depth: call the Skill tool with "zavod:architecture-review" yourself (an agent without the
+  3. ARCHITECTURE, at every depth: call the Skill tool with "architecture-review" yourself (an agent without the
      skill reads `${CLAUDE_SKILL_DIR}/../architecture-review/SKILL.md` and follows it, with CLAUDE_SKILL_DIR
      set to `${CLAUDE_SKILL_DIR}/../architecture-review` in every shell that runs one of its scripts) in Change mode. Complete
      or bounded depth: over the same range. Re-probe depth: with the previous architecture
@@ -394,12 +394,12 @@ the originating document is the batch's tickets, and the scope line below is inc
 
 | Axis | ASSIGNMENT line | Report |
 | --- | --- | --- |
-| spec | Call the Skill tool with "zavod:code-review" over <range>. Run only its Spec axis: one Spec sub-agent, no Standards sub-agent. The spec is the originating document above. | `<prefix>-spec.md` |
-| standards | Call the Skill tool with "zavod:code-review" over <range>. Run only its Standards axis: one Standards sub-agent, no Spec sub-agent. The standards are the rule files and the customs above, plus the skill's smell baseline. | `<prefix>-standards.md` |
-| architecture | Call the Skill tool with "zavod:architecture-review" in Change mode over <range> with the originating document. Proven findings are blockers; GAP lines are minor, marked GAP; out-of-scope lines are minor. | `<prefix>-architecture.md` |
+| spec | Call the Skill tool with "code-review" over <range>. Run only its Spec axis: one Spec sub-agent, no Standards sub-agent. The spec is the originating document above. | `<prefix>-spec.md` |
+| standards | Call the Skill tool with "code-review" over <range>. Run only its Standards axis: one Standards sub-agent, no Spec sub-agent. The standards are the rule files and the customs above, plus the skill's smell baseline. | `<prefix>-standards.md` |
+| architecture | Call the Skill tool with "architecture-review" in Change mode over <range> with the originating document. Proven findings are blockers; GAP lines are minor, marked GAP; out-of-scope lines are minor. | `<prefix>-architecture.md` |
 
 `<prefix>` is `reports/final-review-r<n>` or `reports/batch-<id>-review-r1`. When the profile or the rules
-name another workflow for the spec and standards axes, it replaces `zavod:code-review` in their lines and
+name another workflow for the spec and standards axes, it replaces `code-review` in their lines and
 in their FALLBACK line: the path of that workflow's instructions, or how to run it, as the profile or the
 rules give it. The bundled skill is the fallback only for an axis that invokes a zavod skill.
 
