@@ -77,9 +77,11 @@ the Orca rule on `--effort` does not apply. A part left out passes no flag. The 
 
 - `claude` — `claude --permission-mode bypassPermissions [--model <model>] [--effort <effort>] "<prompt>"`;
 - `codex` — `codex --dangerously-bypass-approvals-and-sandbox [--model <model>] [-c model_reasoning_effort="<effort>"] "<prompt>"`,
-  with `$orchestrate-orca` in place of `/orchestrate-orca` in the prompt.
+  with `Read ${CLAUDE_SKILL_DIR}/SKILL.md and follow it. Its references and scripts are in that directory:
+  set CLAUDE_SKILL_DIR='${CLAUDE_SKILL_DIR}' in every shell that runs one. Arguments:` in place of
+  `/zavod:orchestrate-orca` in the prompt, so Codex runs this installed copy and not one of its own.
 
-`<prompt>` is the coordinator call: `/orchestrate-orca <spec> [--tickets …] [--parallel n] [--light]
+`<prompt>` is the coordinator call: `/zavod:orchestrate-orca <spec> [--tickets …] [--parallel n] [--light]
 [--evaluator …] [--reviewer …] [--brain …] --resume`. A coordinator that waits on a prompt nobody answers
 stops the run, so the permission flag is part of every launch.
 
@@ -115,7 +117,7 @@ follow it.
 
    ```text
    orca worktree create --name <feature branch> --no-parent --setup run --agent claude \
-     --prompt "/orchestrate-orca <spec> [--tickets …] [--parallel n] [--light] [--evaluator …] [--reviewer …] --resume" \
+     --prompt "/zavod:orchestrate-orca <spec> [--tickets …] [--parallel n] [--light] [--evaluator …] [--reviewer …] --resume" \
      --comment "orchestrate-orca: planning" --json
    orca worktree set --worktree branch:<feature branch> --display-name "<spec title>" --json
    ```
@@ -281,7 +283,7 @@ a chunk that comes back wrong is either a bad worker or a bad brief, and only th
 ## The board
 
 A GitHub issue may sit on a project board, and then its card follows the run.
-`${CLAUDE_SKILL_DIR}/scripts/board-status.sh <issue number> "<status>"`, run in a worktree of the repository (with the `gh`
+`"${CLAUDE_SKILL_DIR}/scripts/board-status.sh" <issue number> "<status>"`, run in a worktree of the repository (with the `gh`
 prefix when the repository needs one), moves the card of that issue on every board that holds it and has
 a status of that name. An issue on no such board is one line of output and exit 0.
 
@@ -412,7 +414,7 @@ without a rotation.
    line. Orca wakes you when a worker reports, asks or stops:
 
    ```text
-   ${CLAUDE_SKILL_DIR}/scripts/watchdog.sh <run dir> <minutes>
+   "${CLAUDE_SKILL_DIR}/scripts/watchdog.sh" <run dir> <minutes>
    ```
 
    **Mail has one reader.** `orca orchestration check` hands the batch to whoever runs it and marks it
@@ -427,7 +429,7 @@ without a rotation.
    minutes after each check of it. On every wake, after the mail, each evaluator whose `next_check` has
    come gets WATCHDOG steps 2 to 4 for itself alone. Then arm for the earliest `next_check`, in whole minutes rounded up, or
    45 when no Codex evaluator is live. Arming replaces the timer armed before, so there is one at a time.
-   `${CLAUDE_SKILL_DIR}/scripts/watchdog.sh <run dir> off` when no dispatch is live: before a gate you run yourself, at the
+   `"${CLAUDE_SKILL_DIR}/scripts/watchdog.sh" <run dir> off` when no dispatch is live: before a gate you run yourself, at the
    end of a batch, before a rotation.
 
    **On a wake.** A message arrives whole in your chat, or the wake names a `check` command — then run
@@ -890,7 +892,7 @@ You read tickets, the spec, `state.json`, gate output and report files. **You re
 diffs.** Keep worker output out of your context: `worker-read` only for a diagnosis, `| tail -n 40` on every
 gate.
 
-**The count of compactions decides the rotation.** At every rotation point, run `${CLAUDE_SKILL_DIR}/scripts/compactions.sh`
+**The count of compactions decides the rotation.** At every rotation point, run `"${CLAUDE_SKILL_DIR}/scripts/compactions.sh"`
 of this skill: it prints how many times the context of this session was compacted. At **2** or more, rotate:
 a coordinator on its third compaction decides worse, and the next batch would bring it there. A fresh
 session starts from 0. When the script fails (the coordinator is not Claude Code, or the transcript is not
