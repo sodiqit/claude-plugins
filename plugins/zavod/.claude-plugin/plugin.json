@@ -1,0 +1,8 @@
+{
+  "name": "zavod",
+  "description": "Universal dev stack of skills organized by task stage: discussion, execution, retro, verification.",
+  "version": "0.1.0",
+  "author": {
+    "name": "sodiqit"
+  }
+}

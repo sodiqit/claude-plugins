@@ -33,6 +33,12 @@
       "source": "./plugins/devops",
       "description": "DevOps skills for containerization and deployment — Docker expertise for multi-stage builds, image optimization, security hardening, and Compose orchestration.",
       "version": "1.0.0"
+    },
+    {
+      "name": "zavod",
+      "source": "./plugins/zavod",
+      "description": "Universal dev stack of skills organized by task stage: discussion, execution, retro, verification.",
+      "version": "0.1.0"
     }
   ]
 }
