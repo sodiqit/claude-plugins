@@ -57,7 +57,11 @@ RULES:
 - Prove it: run the new check against the past mistake the item quotes (reproduce it in a test fixture,
   or run the hook/lint on the offending input) and show it fails there, then passes on correct input.
   Put both outputs in the PR body.
-- Do not touch the logs, ~/.retro, other repositories, or anything outside your worktree. Do not merge.
+- Your changes stay inside your worktree, and the PR stays open for the owner to merge (a guardrail:
+  the logs, ~/.retro and other repositories are read-only to you).
+
+DONE means: the PR is open, and its body shows the check failing on the past mistake and passing on
+correct input.
 
 REPORT — write <run dir>/reports/fix-<n>.md:
   first line: STATUS: PR_OPEN | BLOCKED (<rule>) | FAILED (<why>)

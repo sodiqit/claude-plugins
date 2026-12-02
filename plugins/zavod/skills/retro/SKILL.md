@@ -51,6 +51,9 @@ Every choice below is fixed so that nobody has to explain the run again.
 ## Flow
 
 Orca's guides own the flags, mail and cleanup: run `orca skills get orchestration` once before step 2.
+Briefs are text for agents: before writing the first brief, call the Skill tool with "writing-for-agents"
+(in Codex: `$writing-for-agents`) and fill every brief by it. `summary.md` is for the owner and keeps the
+aggregator's format.
 The commands for starting, waiting and cleanup are in [references/orca.md](references/orca.md): read it
 before step 2. The fixer commands are in the fixer brief, read at step 4.
 
