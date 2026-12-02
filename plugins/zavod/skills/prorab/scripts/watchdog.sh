@@ -9,7 +9,7 @@ set -euo pipefail
 run_dir="${1:?usage: watchdog.sh <run dir> [minutes|off]}"
 arg="${2:-45}"
 pidfile="$run_dir/watchdog.pid"
-marker="orchestrate-orca-watchdog"
+marker="prorab-watchdog"
 
 if [ -f "$pidfile" ]; then
   old="$(cat "$pidfile" 2>/dev/null || true)"
@@ -35,7 +35,7 @@ esac
 
 handle="${ORCA_TERMINAL_HANDLE:?watchdog: ORCA_TERMINAL_HANDLE is not set (run it in the coordinator terminal)}"
 orca_bin="$(command -v orca)"
-text="WATCHDOG orchestrate-orca: $arg min with no wake. Run the watchdog check of the Wait step. Run dir: $run_dir"
+text="WATCHDOG prorab: $arg min with no wake. Run the watchdog check of the Wait step. Run dir: $run_dir"
 
 # shellcheck disable=SC2016
 nohup bash -c '
