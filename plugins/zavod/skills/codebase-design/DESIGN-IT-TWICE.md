@@ -20,6 +20,8 @@ Show this to the user, then immediately proceed to Step 2. The user reads and th
 
 Spawn 3+ sub-agents in parallel. Each must produce a **radically different** interface for the deepened module.
 
+Before you write the briefs, load the `writing-for-agents` skill with the Skill tool (in Codex, invoke `$writing-for-agents`) and write them by that skill. The design constraints below stay as they are; the skill covers the text you write around them.
+
 Prompt each sub-agent with a separate technical brief (file paths, coupling details, dependency category from [DEEPENING.md](DEEPENING.md), what sits behind the seam). The brief is independent of the user-facing problem-space explanation in Step 1. Give each agent a different design constraint:
 
 - Agent 1: "Minimize the interface: aim for 1–3 entry points max. Maximise leverage per entry point."

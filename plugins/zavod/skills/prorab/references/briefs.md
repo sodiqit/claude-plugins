@@ -11,6 +11,10 @@ derive is a path the worker gets wrong. It also writes every `${CLAUDE_SKILL_DIR
 the prorab skill directory: a worker's shell has no such variable. The same text goes to `briefs/<ticket id>-<role>-r<round>.md`
 before the worker starts.
 
+Before you write a brief, load the `writing-for-agents` skill with the Skill tool (in Codex, invoke
+`$writing-for-agents`) and write it by that skill. The templates below stay as they are; the skill covers
+the text you write into them.
+
 A template's rules are not the coordinator's to reword or reinforce. What the coordinator knows beyond
 them is a fact and goes into a slot for facts (the evaluator's `KNOWN AND ACCEPTED` and `NO TEST REACHES
 THIS CODE`, a brief's boundaries), one line with its source. A line that changes how hard a worker judges

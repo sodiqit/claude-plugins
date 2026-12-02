@@ -203,7 +203,9 @@ A **chunk is a ticket**. Do not re-slice: the tickets were cut to fit one fresh 
   bought in advance. A verdict that names a seam the list lacks adds it to the list before the next brief.
 
 A spec item that no ticket covers is visible now, not at the end: add a synthesized ticket to the run
-directory (`tickets/<nn>-<slug>.md`, same template) and say so in the report.
+directory (`tickets/<nn>-<slug>.md`, same template) and say so in the report. Before you write it, load the
+`writing-for-agents` skill with the Skill tool (in Codex, invoke `$writing-for-agents`) and write it by that
+skill.
 
 ### One-ticket spec — no child worktree
 
