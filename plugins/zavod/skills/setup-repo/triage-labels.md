@@ -8,4 +8,4 @@ The label that marks an issue as ready for an agent. `write-spec` and `write-tic
 
 When a skill mentions this role (e.g. "apply the `ready-for-agent` triage label"), use the label string from this table.
 
-Edit the right-hand column to match the vocabulary you actually use.
+Edit the `Label in our tracker` column to match the vocabulary you actually use.

@@ -53,6 +53,8 @@ Record the choice in `docs/agents/issue-tracker.md`.
 
 `write-spec` and `write-tickets` apply it when they publish; `prorab` picks up work by it. On **no**, usually because the tracker already has a label for this, take that label string instead so the skills reuse it rather than create a duplicate.
 
+On GitHub or GitLab, check that the label exists (`gh label list`, `glab label list`). If it doesn't, create it in step 4 (`gh label create <label>`, `glab label create --name <label>`); publishing fails on a missing label.
+
 **Section C: Domain docs.** Default to **single-context** (one `GLOSSARY.md` + `docs/adr/` at the repo root). This fits almost every repo; write it without asking.
 
 Offer **multi-context** (a root `GLOSSARY-MAP.md` pointing to per-context `GLOSSARY.md` files) only when exploration found monorepo signals. Then confirm which layout they want.
@@ -103,6 +105,8 @@ Then write the docs files, using the seed templates in this skill folder as a st
 - [issue-tracker-local.md](./issue-tracker-local.md): local-markdown issue tracker
 - [triage-labels.md](./triage-labels.md): the ready label
 - [domain.md](./domain.md): domain doc rules + layout
+
+If Section B found the label missing, create it now.
 
 For an "other" issue tracker, write `docs/agents/issue-tracker.md` from scratch using the user's description.
 
