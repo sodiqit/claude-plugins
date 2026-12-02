@@ -29,6 +29,8 @@ Look for opportunities to prefactor the code to make the implementation easier. 
 
 Break the work into **tracer bullet** tickets.
 
+An agent implements each ticket. Before you write the tickets, load the `writing-for-agents` skill with the Skill tool (in Codex, invoke `$writing-for-agents`) and write them by that skill. The templates in step 5 stay as they are; the skill covers the text you write into them.
+
 <vertical-slice-rules>
 
 - Each slice cuts a narrow but COMPLETE path through every layer (schema, API, UI, tests): vertical, NOT a horizontal slice of one layer
@@ -78,8 +80,6 @@ Ask the user:
 Iterate until the user approves the breakdown.
 
 ### 5. Publish the tickets to the configured tracker
-
-An agent implements each ticket. Before you write the tickets, load the `writing-for-agents` skill with the Skill tool (in Codex, invoke `$writing-for-agents`) and write them by that skill. The templates below stay as they are; the skill covers the text you write into them.
 
 Publish the approved tickets. **How** depends on the tracker `/setup-repo` configured; the tickets are the same either way, only the shape of the blocking edges changes:
 
