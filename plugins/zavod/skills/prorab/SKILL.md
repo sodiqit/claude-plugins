@@ -237,8 +237,9 @@ transition table, rework rounds, deviations, the final gate, delivery). The diff
   list in the debris check, to remove at Cleanup, or to rebuild from.
 - **No integration gate and no batch review**: the objective layer already ran the same gate on the same
   tree. Light mode keeps only the final review.
-- **Delivery** on "ok": `gh pr ready <n>` and set its title to one conventional line and its body to the
-  one Delivery describes (`gh pr edit <n> --title … --body-file …`) instead of `gh pr create`.
+- **Delivery**, at the moment Delivery creates the PR: `gh pr ready <n>` and set its title to one
+  conventional line and its body to the one Delivery describes (`gh pr edit <n> --title … --body-file …`)
+  instead of `gh pr create`.
 
 **A batch** is the longest prefix of the ready queue — tickets whose `depends_on` are all merged — in which
 every member's `touches` are disjoint from every other member's, capped by `--parallel`. File-disjoint does
@@ -811,7 +812,8 @@ gate, the integration gate, the deviation protocol, completeness, delivery.
 
 ## Delivery
 
-Autonomy ends here. Post the report in the coordinator turn and wait for "ok":
+A green final gate goes straight to the feature PR: post the report in the coordinator turn and create
+the PR right after it, in the same turn. The owner judges the run on the PR's review. The report:
 
 - the `Summary` and the `Merge danger` blocks, verbatim from `reports/final-summary.md`;
 - tickets → PRs → merge SHAs → criterion statuses; who judged each round of each ticket; which tickets
@@ -819,7 +821,7 @@ Autonomy ends here. Post the report in the coordinator turn and wait for "ok":
 - **deviations from the plan** — mandatory when there was one, otherwise the line "no deviations";
 - gaps carried, out-of-scope findings, the manual tail (deploys, stand checks) the rules call non-automatable.
 
-On "ok": read [`references/pr-body.md`](references/pr-body.md) — it lists the sections of the body and the
+Then read [`references/pr-body.md`](references/pr-body.md) — it lists the sections of the body and the
 form of an item — then `gh pr create --base <default branch> --head <feature branch>` with a one-line
 conventional title and a body (`--body-file`) built by that file. No AI attribution anywhere. Record its
 number as `feature_pr`, `status: delivered` and `finished_at`. The feature worktree and every child live
@@ -866,12 +868,12 @@ feature PR is merged — in the coordinator terminal, or a `--resume` session fi
    owner, `orca worktree rm --worktree id:<feature wt> --run-hooks --force --json`, run from the hub, then
    `git worktree list` to confirm.
 
-## Autonomy and its two exceptions
+## Autonomy and its one exception
 
 Do not ask for confirmation and do not check in "just in case": the point of the run is that the owner left
 and will read the feature PR. Every decision taken in their place — a replaced method, an assumption, a gap
-accepted — is a line in that PR's body, so the review is where they comment. The stops are the final PR and
-a `blocked` ticket (one message, no waiting).
+accepted — is a line in that PR's body, so the review is where they comment. The feature PR is created
+the moment the final gate is green (Delivery). The one stop is a `blocked` ticket (one message, no waiting).
 
 **Who judged.** Every message to the owner that names a ticket's state names who judged its last round:
 the gate alone, an evaluator (agent, model and depth) or a review (agent and model).
