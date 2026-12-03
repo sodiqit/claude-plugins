@@ -1,7 +1,7 @@
 ---
 name: retro
 disable-model-invocation: true
-description: Find the mistakes agents keep repeating (sessions, prorab runs, Kowalski, bot memory) and propose fixes that make them impossible, through a fixed set of Orca workers. `/retro [<session id|path>]` · `/retro week [--since <date>]`.
+description: Find the mistakes agents keep repeating (sessions, prorab runs, Kowalski, bot memory) and propose fixes that make them impossible, through a fixed set of Orca workers. `/retro [<session id|path>]` · `/retro week [--since <date>]` · `--project <repo>` for one repository.
 ---
 
 # retro
@@ -36,7 +36,7 @@ start and every wait of a run is a `START` call (Flow).
    aggregator work alone: their briefs forbid subagents and Orca workers. A fixer starts only the Orca
    workers its repository's review rules require.
 4. **Nothing is applied without the owner's yes**, given to the top 5 shown at step 4.
-5. **The run directory is the record:** `~/.retro/<YYYYMMDD-HHMM>-<mode>/` with `plan.json`,
+5. **The run directory is the record:** `~/.retro/<YYYYMMDD-HHMM>-<mode>[-<project>]/` with `plan.json`,
    `slices/`, `briefs/`, `reports/`, `workers.json`, `routes.md`, `summary.md`, `ask.md`. The slicer creates it; nothing of the run is written
    inside a repository except by a fixer, in its own worktree.
 6. **Every brief starts with the line `RETRO-RUN: <run dir>`.** The slicer skips sessions that carry it,
@@ -53,6 +53,11 @@ start and every wait of a run is a `START` call (Flow).
   `~/.orca/bots/*/MEMORY.md`.
   Owner sessions (someone typed into them) fill the slices first and keep every owner message; worker
   runs, exec runs and automations are compressed to brief, failures, review rounds and final report.
+- `--project <repo>` (an Orca repo name or a path) narrows either mode to one repository: its Claude
+  and Codex sessions (cwd in the repository or any of its worktrees, Orca workspaces included) and its
+  prorab runs; Kowalski and bot memory are left out. `/retro --project <repo>` with no session is
+  `slice week --project <repo>` (the last 7 days); with a session, the slicer refuses one from another
+  repository. The slicer decides membership by git common dir, or Orca's repo id for a deleted worktree.
 
 ## Flow
 
@@ -63,9 +68,9 @@ brief by it. `summary.md` is for the owner and keeps the aggregator's format. Re
 [references/orca.md](references/orca.md) before step 2: it says what each `START` verdict means and how
 to answer the mail a wait shows you.
 
-1. **Slice.** `node <this skill>/scripts/slice week [--since <date>]` or
-   `node <this skill>/scripts/slice session [<id|path>]`. It prints the plan and writes
-   `<run dir>/plan.json`. Show the owner one line: `N slices · <sources> · <window> · owner msgs kept: N/M · <run dir>`,
+1. **Slice.** `node <this skill>/scripts/slice week [--since <date>] [--project <repo>]` or
+   `node <this skill>/scripts/slice session [<id|path>] [--project <repo>]`. It prints the plan and writes
+   `<run dir>/plan.json`. Show the owner its `PLAN:` line as printed (`N slices[ · project <name> (<path>)] · <sources> · <window> · owner msgs kept: N/M · <run dir>`),
    plus the `DROPPED:` lines as they are. A non-zero exit (including a failed redaction check) stops the run:
    show the error, start nothing.
 2. **Readers.** For each slice in `plan.json`, fill [references/reader-brief.md](references/reader-brief.md)

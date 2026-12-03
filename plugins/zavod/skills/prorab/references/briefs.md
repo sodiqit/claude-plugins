@@ -56,6 +56,7 @@ ACCEPTANCE CRITERIA AND CHECK COMMANDS:
     [the ticket changes what every test runs on:] Run the whole suite once: <full suite command>.
   Write a failing test before the code where the criterion is behaviour; attach both outputs — red before,
   green after. A test green from the start does not check the thing it was written for.
+  Done means you ran the real thing this ticket changes (its feature path, command or page) and attached that output; a green test run alone is not done.
 
 BOUNDARIES (do not touch):
   - <paths outside `touches`, the spec's boundaries section, the sibling areas>
