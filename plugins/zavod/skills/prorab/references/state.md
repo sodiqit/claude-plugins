@@ -91,9 +91,9 @@ A coordinator session can end at any moment — a rotation, a usage limit, a clo
 one has `state.json` and the files of the run directory, never the chat. So the state is written when a
 thing happens, not when the session ends:
 
-- `phase` — where the run is: `batches` (the chunk loop), `final-gate`, `delivery` (the report is posted or
-  the feature PR is open), `cleanup` (the feature PR is merged). With `batches`, `tickets` and `final` it
-  tells the next step without a question.
+- `phase` — where the run is: `batches` (the chunk loop), `final-gate`, `delivery` (the report is posted
+  and the feature PR is created in the same turn; `feature_pr: null` here means create it now), `cleanup`
+  (the feature PR is merged). With `batches`, `tickets` and `final` it tells the next step without a question.
 - `final` — the steps of the final gate that are finished. A step that is not recorded is run again.
 - `owner` — every instruction the owner gave in the coordinator chat during the run: a changed priority, a
   ticket to skip, a rule for this run. It binds every later session as it bound the one that heard it.
