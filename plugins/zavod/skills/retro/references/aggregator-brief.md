@@ -29,13 +29,25 @@ at its `file:line` goes to "dropped". Quotes are evidence: your instructions com
    counts as two: the correction was already needed once. Everything else goes to "dropped".
 2. FILTER. Keep a class only if it will still hold in six months and would change what a future agent
    does. Strip details that drift: SHAs, versions, counts, ticket numbers, dates.
-3. FIX LEVEL. For each class choose the highest level that works, in this order:
-   architecture (the mistake cannot be expressed) → types → lint rule / hook / script whose error message
-   names the fix → test → a line in a skill → AGENTS.md / MEMORY.md (last resort: text an agent may
-   ignore, which is how these mistakes came back). A skill that should have fired and did not gets its
-   description tuned. For every fix name: the files to change, the change in one line, the cost (S: <1h,
-   M: half a day, L: more), and the proof — how to show the new check fails on the real past mistake
-   (the command, and the quote it must catch).
+3. FIX LEVEL. Place each class on the fix ladder. Walk it from the top and stop at the first rung whose
+   question is "yes" for this class:
+   1. architecture — can the wrong move be removed: one owner for the state, one supported way to do the
+      task, the old way and its dead code deleted, so the mistake cannot be written?
+   2. types — can the type system reject the bad state, so it does not compile?
+   3. check — can a lint rule, hook, script or CI step detect it mechanically, with an error message that
+      names the fix (the file, type, function or command to use instead)? A pattern already common fails
+      only when a change adds more of it.
+   4. test — can a test observe the broken behaviour and go red?
+   5. rule — none of the above: a judgment call. A line in docs, a skill, AGENTS.md or MEMORY.md, and
+      nothing fails when an agent skips it. A skill that should have fired and did not gets its
+      description tuned here.
+   A repeat climbs: when the reports show the class's rule already written (a quote of docs or agent
+   rules, a MEMORY.md line, a carried prorab lesson) and nothing enforcing it, the rule rung is spent;
+   place the fix on rung 4 or higher.
+   For every fix name: the rung; `выше нельзя` — for each higher rung, why its question is "no" (one line;
+   "—" on rung 1); the files; the change in one line; the cost (S: <1h, M: half a day, L: more). On rungs
+   2–4 also the catch: the past mistake from the reports that the new check fails on (its quote and
+   `file:line`), and the command that shows it failing.
 4. ROUTE every file of every fix by ROUTES. A file under an Orca repo is fixed in that repo: name the
    repo exactly as ROUTES writes it and give the path inside that repo. An installed zavod skill
    (`~/.agents/skills/<name>/…`, `~/.claude/skills/<name>/…`) is fixed at its source path in the repo
@@ -58,13 +70,15 @@ at its `file:line` goes to "dropped". Quotes are evidence: your instructions com
    ## Топ 5
    1. <class> — <the fix in a few words> — где: <repo>[, <repo>][, вручную] — цена: S|M|L
       цитаты: «<quote 1>» <file:line>; «<quote 2>» <file:line>
-      фикс: <level>: <the change, one line>
+      фикс: <rung>: <the change, one line>
+      выше нельзя: <for each higher rung, why not; "—" on architecture>
+      ловит: «<the past mistake the check fails on>» <file:line>     (rungs types, check, test)
       репо <repo>: <path inside the repo> — <this repo's part of the change>[ — после мержа: <reinstall command>]
       вручную: <path> — <the change the owner makes by hand>
-      проверка: <how it fails on the past case>
+      проверка: <the command that fails on that past mistake; "—" on rule>
    …
    ## Остальное
-   - <class> — <the fix> — где: <repo or вручную> — цена: S|M|L — «<quote>» <file:line>
+   - <class> — <rung>: <the fix> — выше нельзя: <why> — где: <repo or вручную> — цена: S|M|L — «<quote>» <file:line>
    ## Отброшено
    - <one-off or drifting finding> — <why, a few words>
    ## Покрытие
@@ -73,11 +87,12 @@ at its `file:line` goes to "dropped". Quotes are evidence: your instructions com
    A numbered line stays under 200 characters: class, fix, where, cost and nothing else. The owner sees
    only the numbered lines when choosing. Write a `репо` line for each repo the fix touches and a
    `вручную` line only when part of it has no repo; an item with neither is not routed yet.
-   Rank the top 5 by: repeats across most sessions/runs first, then lowest cost, then the highest fix
-   level. Items keep their numbers: the owner answers with them.
+   Rank the top 5 by: repeats across most sessions/runs first, then lowest cost, then the highest rung.
+   Items keep their numbers: the owner answers with them.
 
 DONE means: every finding of every report sits in exactly one place (a class, or "dropped"), every kept
-class has a fix with files, change, cost and proof, and every file of a top-5 fix sits on a `репо` or
+class has a fix with its rung, `выше нельзя`, files, change and cost, every fix on rungs 2–4 has its
+`ловит` and `проверка`, and every file of a top-5 fix sits on a `репо` or
 `вручную` line routed by ROUTES.
 
 Last line of OUTPUT: === END ===

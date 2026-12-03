@@ -61,26 +61,33 @@ RULES:
   agent you start is an Orca worker (`orca orchestration worker-start`). Never the built-in Agent or
   Task tool, native subagents or fusion. If the repository's rules require one of those, stop before
   starting it and report STATUS: BLOCKED with the rule quoted.
-- Make the fix at the level the item names. If that level does not work here, take the next one down
-  the list (architecture → types → lint/hook/script → test → skill line → AGENTS.md/MEMORY.md) and say
-  why.
+- Make the fix on the rung the item names (`фикс: <rung>`), on this ladder: architecture → types →
+  check (lint, hook, script or CI step whose error names the fix) → test → rule (docs or agent rules,
+  only for a judgment call). If that rung does not work here, take the next one down and say why. If
+  this repository's docs or agent rules already state the item's rule and nothing enforces it, the
+  item is a repeat: a rule-rung fix climbs to test or higher.
+- Where this repository keeps a rule table (each rule paired with what enforces it), add or update the
+  row for this fix in the same change.
 - An item that names an installed copy (`~/.agents/skills/…`, `~/.claude/skills/…`) is fixed at the
   source path in YOUR PART; the installed copy stays as it is. When YOUR PART names a reinstall command
   ("после мержа: …"), the PR body ends with it under "After merge", for the owner to run.
-- Prove it: run the new check against the past mistake the item quotes (reproduce it in a test fixture,
-  or run the hook/lint on the offending input) and show it fails there, then passes on correct input.
-  Put both outputs in the PR body.
+- Prove it before you commit: reproduce the past mistake the item names under `ловит` (a test fixture,
+  the offending input, or the old code on a scratch copy), run the new check on it and see it fail with
+  an error that names the fix; then see it pass on correct input. Commit only after both. Put both
+  outputs in the PR body. An architecture fix shows instead that the old way is gone (the past mistake
+  has nothing left to call); a rule fix has no check. Say which in the PR body.
 - Your changes stay inside your worktree, and the PR stays open for the owner to merge (a guardrail:
   the logs, installed skills, other repositories and ~/.retro are read-only to you, except your
   report file below).
 
-DONE means: the PR is open, and its body shows the check failing on the past mistake and passing on
-correct input.
+DONE means: the PR is open, its body shows the check failing on the past mistake and passing on
+correct input (or the architecture or rule case above), and the rule table has its row where the repository
+keeps one.
 
 REPORT — write <report>:
   first line: STATUS: PR_OPEN | BLOCKED (<rule>) | FAILED (<why>)
   - pr: <url>
-  - change: <one line>
+  - change: <rung>: <one line>
   - proof: <the command; it failed on the past case: yes/no; it passes now: yes/no>
   - after merge: <the reinstall command, or "nothing">
   - fix: fix: <n> <repo> <the item's class> → PR <url> (open)   or   fix: <n> <repo> <class> → failed: <why>

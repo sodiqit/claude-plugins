@@ -2,8 +2,8 @@
 // retro slicer: turns agent logs into reader-sized, redacted slices and prints the plan.
 // No dependencies. Writes only inside the run directory it creates.
 //
-//   slice week [--since <YYYY-MM-DD|ISO>] [--root <dir>]
-//   slice session [<id|path|current>] [--root <dir>]
+//   slice week [--since <YYYY-MM-DD|ISO>] [--project <repo>] [--root <dir>]
+//   slice session [<id|path|current>] [--project <repo>] [--root <dir>]
 //   slice --self-test
 //
 // Output: <root>/<YYYYMMDD-HHMM>-<mode>/{slices/NN-<source>.md, briefs/, reports/, plan.json}
@@ -12,6 +12,7 @@
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
+const { execFileSync } = require('child_process');
 
 const HOME = os.homedir();
 const TOKENS_PER_SLICE = 100000;
@@ -600,7 +601,21 @@ function findLine(rawLines, needle) {
   return 0;
 }
 
-function prorabRuns(sinceMs) {
+// With a project, a run is kept when its feature worktree is in the project (Orca's id for the worktree
+// decides a deleted one). ~/.prorab/<repo> names are folder names and decide nothing.
+function prorabOf(state, proj) {
+  try {
+    const st = JSON.parse(fs.readFileSync(state, 'utf8'));
+    const wtId = String(st.feature_worktree_id || '');
+    const hint = wtId.includes('::') ? wtId.slice(0, wtId.indexOf('::')) : null;
+    const wt = st.feature_worktree || (wtId.includes('::') ? wtId.slice(wtId.indexOf('::') + 2) : '');
+    return proj.has(wt, hint);
+  } catch {
+    return false;
+  }
+}
+
+function prorabRuns(sinceMs, proj, excluded) {
   const root = path.join(HOME, '.prorab');
   const runs = [];
   for (const repo of ls(root)) {
@@ -615,6 +630,10 @@ function prorabRuns(sinceMs) {
         .filter((f) => mtime(f) >= sinceMs);
       const m = mtime(state);
       if (m < sinceMs && !reports.length) continue;
+      if (proj && !prorabOf(state, proj)) {
+        excluded.otherProject++;
+        continue;
+      }
       runs.push({ dir, state, reports, ms: Math.max(m, ...reports.map(mtime)) });
     }
   }
@@ -725,6 +744,128 @@ function memoryItems(sinceMs) {
     if (kept.length) items.push({ ms: mtime(f), text: `## ${tilde(f)}\n${kept.join('\n')}\n` });
   }
   return items;
+}
+
+// ---------- project filter (--project) ----------
+// A session or prorab run belongs to the project when its path is in the project's repository: the
+// repository itself or any of its worktrees (Orca workspaces included). A path that still exists is
+// judged by its git common dir. A deleted worktree is judged by the Orca repo ids that created it
+// (Orca's worktree history); a path that Orca also recorded for another repo is ambiguous and dropped.
+// Folder names decide nothing: one Orca workspace folder can hold worktrees of two repositories.
+
+function sh(cmd, args) {
+  try {
+    return execFileSync(cmd, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 20000 }).trim();
+  } catch {
+    return null;
+  }
+}
+const real = (p) => {
+  try {
+    return fs.realpathSync(p);
+  } catch {
+    return p;
+  }
+};
+const commonDir = (dir) => {
+  const out = sh('git', ['-C', dir, 'rev-parse', '--path-format=absolute', '--git-common-dir']);
+  return out ? real(out) : null;
+};
+const ORCA_HISTORY = [
+  path.join(HOME, 'Library', 'Application Support', 'orca', 'orca-usage-worktree-history.json'),
+  path.join(HOME, '.config', 'orca', 'orca-usage-worktree-history.json'),
+];
+
+// [{ id, root }] of every worktree Orca has created, live or deleted.
+function orcaHistory() {
+  for (const f of ORCA_HISTORY) {
+    try {
+      return JSON.parse(fs.readFileSync(f, 'utf8')).worktrees.map(([key]) => {
+        const k = String(key).indexOf('::');
+        return { id: key.slice(0, k), root: key.slice(k + 2).replace(/\/+$/, '') };
+      });
+    } catch {}
+  }
+  return [];
+}
+
+// A deleted path belongs when the deepest Orca worktree root holding it was created only by the
+// project's repo ids.
+function historyBelongs(p, history, ids) {
+  let best = -1;
+  let owners = new Set();
+  for (const h of history) {
+    if (!h.root || !(p === h.root || p.startsWith(h.root + '/'))) continue;
+    if (h.root.length > best) {
+      best = h.root.length;
+      owners = new Set();
+    }
+    if (h.root.length === best) owners.add(h.id);
+  }
+  return owners.size > 0 && [...owners].every((id) => ids.has(id));
+}
+
+function resolveProject(arg) {
+  const repos = (() => {
+    const out = sh('orca', ['repo', 'list', '--json']);
+    try {
+      return JSON.parse(out).result.repos.filter((r) => r.path);
+    } catch {
+      return [];
+    }
+  })();
+  let dir = null;
+  if (isDir(arg)) dir = path.resolve(arg);
+  else {
+    const hits = repos.filter((r) => r.displayName === arg || path.basename(r.path) === arg);
+    if (hits.length > 1) die(`--project ${arg} matches ${hits.length} Orca repos (${hits.map((r) => tilde(r.path)).join(', ')}); pass the path`);
+    if (hits.length) dir = hits[0].path;
+    else if (isDir(path.join(HOME, 'projects', arg))) dir = path.join(HOME, 'projects', arg);
+  }
+  if (!dir) die(`--project ${arg}: no such directory and no Orca repo of that name`);
+  const common = commonDir(dir);
+  if (!common) die(`--project ${arg}: ${tilde(dir)} is not in a git repository`);
+  const porcelain = sh('git', ['-C', dir, 'worktree', 'list', '--porcelain']) || '';
+  const root = (porcelain.match(/^worktree (.+)$/m) || [])[1] || dir;
+  const ids = new Set(repos.filter((r) => isDir(r.path) && commonDir(r.path) === common).map((r) => r.id));
+  const named = repos.find((r) => ids.has(r.id));
+  const proj = { name: named ? named.displayName : path.basename(root), root, common, ids: [...ids] };
+  const history = orcaHistory();
+  const cache = new Map();
+  // hintId: the Orca repo id recorded with the path (a prorab run keeps it); it decides a deleted path.
+  proj.has = (p0, hintId) => {
+    const p = String(p0 || '').replace(/^file:\/\//, '').replace(/\/+$/, '');
+    if (!p.startsWith('/')) return false;
+    const key = p + '\0' + (hintId || '');
+    if (!cache.has(key)) {
+      let yes;
+      if (fs.existsSync(p)) yes = commonDir(p) === common;
+      else if (hintId) yes = ids.has(hintId);
+      else yes = historyBelongs(p, history, ids);
+      cache.set(key, yes);
+    }
+    return cache.get(key);
+  };
+  return proj;
+}
+
+// The cwd parseClaude / parseCodex would record, read without parsing the whole session.
+function fileCwd(file) {
+  for (const raw of readLines(file)) {
+    if (!raw || raw[0] !== '{' || !raw.includes('"cwd"')) continue;
+    let o;
+    try {
+      o = JSON.parse(raw);
+    } catch {
+      continue;
+    }
+    const p = o.payload || {};
+    if (o.type === 'session_meta' && p.cwd) return p.cwd;
+    if (o.type === 'turn_context' && p.cwd) return p.cwd;
+    const queued = o.type === 'attachment' && o.attachment && o.attachment.type === 'queued_command';
+    if ((o.type === 'user' || o.type === 'assistant' || queued) && !o.isSidechain && o.cwd) return o.cwd;
+  }
+  return '';
 }
 
 // ---------- discovery ----------
@@ -854,7 +995,7 @@ function markAutomations(sessions) {
   }
 }
 
-function sessionUnits(files, parser, sinceMs, excluded, dedupe) {
+function sessionUnits(files, parser, sinceMs, excluded, dedupe, proj) {
   const res = { owner: [], worker: [], ownerMsgs: 0 };
   const seen = new Map();
   // Newest first, so a repeated text is written in full in the material that is kept.
@@ -862,6 +1003,11 @@ function sessionUnits(files, parser, sinceMs, excluded, dedupe) {
   const sessions = files.map((f) => parser(f, sinceMs, dedupe));
   markAutomations(sessions);
   for (const s of sessions) {
+    // The full parse can see a cwd the quick read missed; it decides too.
+    if (proj && !proj.has(s.cwd)) {
+      excluded.otherProject++;
+      continue;
+    }
     if (s.retro) {
       excluded.retro++;
       continue;
@@ -891,9 +1037,10 @@ function die(msg) {
 }
 
 function parseArgs(argv) {
-  const a = { mode: argv[0], rest: [], since: null, root: path.join(HOME, '.retro') };
+  const a = { mode: argv[0], rest: [], since: null, project: null, root: path.join(HOME, '.retro') };
   for (let i = 1; i < argv.length; i++) {
     if (argv[i] === '--since') a.since = argv[++i];
+    else if (argv[i] === '--project') a.project = argv[++i];
     else if (argv[i] === '--root') a.root = path.resolve(argv[++i]);
     else a.rest.push(argv[i]);
   }
@@ -978,6 +1125,20 @@ function selfTest() {
     fail++;
     console.log('COMPACT ', JSON.stringify(compact));
   } else console.log('stripped compaction summary');
+  // --project on deleted worktrees: one Orca folder holds two repos; only the project's ids pass.
+  const hist = [
+    { id: 'mm', root: '/w/mm/feat-a' },
+    { id: 'legacy', root: '/w/mm/feat-b' },
+    { id: 'mm', root: '/w/mm/feat-c' },
+    { id: 'legacy', root: '/w/mm/feat-c' },
+    { id: 'legacy', root: '/w' },
+  ];
+  const ids = new Set(['mm']);
+  const verdicts = ['/w/mm/feat-a/apps/x', '/w/mm/feat-b', '/w/mm/feat-c', '/w/mm/other', '/w/mm/feat-ab'].map((p) => historyBelongs(p, hist, ids));
+  if (JSON.stringify(verdicts) !== '[true,false,false,false,false]') {
+    fail++;
+    console.log('PROJECT ', JSON.stringify(verdicts));
+  } else console.log('project filter keeps only the project\'s deleted worktrees');
   console.log(fail ? `self-test: ${fail} failed` : 'self-test: all passed');
   process.exit(fail ? 1 : 0);
 }
@@ -986,7 +1147,11 @@ function main() {
   const argv = process.argv.slice(2);
   if (argv[0] === '--self-test') return selfTest();
   const a = parseArgs(argv);
-  if (a.mode !== 'week' && a.mode !== 'session') die('usage: slice week [--since <date>] [--root <dir>] | slice session [<id|path|current>] [--root <dir>] | slice --self-test');
+  if (a.mode !== 'week' && a.mode !== 'session') die('usage: slice week [--since <date>] [--project <repo>] [--root <dir>] | slice session [<id|path|current>] [--project <repo>] [--root <dir>] | slice --self-test');
+  if (a.project === undefined) die('--project needs a repo name or path');
+  // --project keeps only that repository's sessions and prorab runs; Kowalski and bot memory are not
+  // tied to one repository, so they are left out.
+  const proj = a.project ? resolveProject(a.project) : null;
 
   const now = new Date();
   const sinceMs = a.mode === 'week' ? (a.since ? Date.parse(a.since) : now.getTime() - 7 * 864e5) : 0;
@@ -1004,6 +1169,7 @@ function main() {
     const isCodex = isCodexLog(file);
     const s = (isCodex ? parseCodex : parseClaude)(file, 0);
     if (!s.entries.length) die(`session ${tilde(file)} has no messages`);
+    if (proj && !proj.has(s.cwd)) die(`session ${tilde(file)} ran in ${tilde(s.cwd || '?')}, outside project ${proj.name} (${tilde(proj.root)})`);
     const name = isCodex ? 'codex' : 'claude';
     // One reader. A session over the budget keeps its first owner message and its newest pieces.
     // Small pieces, so the cut between the dropped middle and the kept tail is fine-grained.
@@ -1027,17 +1193,24 @@ function main() {
     sources.push({ name, units: 1, totalChars: size + droppedChars, droppedChars, chunks: [{ parts: [text], chars: text.length, newest: s.endMs, oldest: Math.min(...kept.map((p) => p.minMs)), units: 1, owners: 0 }] });
     a.session = file;
   } else {
-    const cf = claudeFiles(sinceMs, excluded);
-    const xf = codexFiles(sinceMs);
+    let cf = claudeFiles(sinceMs, excluded);
+    let xf = codexFiles(sinceMs);
+    if (proj) {
+      // Filter before parsing: another project's records never take a dedupe key.
+      const mine = (f) => proj.has(fileCwd(f)) || (excluded.otherProject++, false);
+      excluded.otherProject = 0;
+      cf = cf.filter(mine);
+      xf = xf.filter(mine);
+    }
     const dedupe = new Set();
-    const cu = sessionUnits(cf, parseClaude, sinceMs, excluded, dedupe);
-    const xu = sessionUnits(xf, parseCodex, sinceMs, excluded, dedupe);
+    const cu = sessionUnits(cf, parseClaude, sinceMs, excluded, dedupe, proj);
+    const xu = sessionUnits(xf, parseCodex, sinceMs, excluded, dedupe, proj);
     ownerMsgs = cu.ownerMsgs + xu.ownerMsgs;
     // prorab runs, Kowalski and bot MEMORY.md lines are small and read the same way: one source.
     const records = [
-      ...prorabRuns(sinceMs).flatMap((r) => splitUnit({ ms: r.ms, text: redact(renderProrab(r, sinceMs).text) })),
-      ...kowalskiItems(sinceMs).flatMap((u) => splitUnit({ ms: u.ms, text: redact(u.text) })),
-      ...memoryItems(sinceMs).flatMap((u) => splitUnit({ ms: u.ms, text: redact(u.text) })),
+      ...prorabRuns(sinceMs, proj, excluded).flatMap((r) => splitUnit({ ms: r.ms, text: redact(renderProrab(r, sinceMs).text) })),
+      ...(proj ? [] : kowalskiItems(sinceMs)).flatMap((u) => splitUnit({ ms: u.ms, text: redact(u.text) })),
+      ...(proj ? [] : memoryItems(sinceMs)).flatMap((u) => splitUnit({ ms: u.ms, text: redact(u.text) })),
     ].sort((a, b) => b.ms - a.ms);
     const all = [
       ['claude', cu.owner, true],
@@ -1093,7 +1266,7 @@ function main() {
   fs.mkdirSync(a.root, { recursive: true, mode: 0o700 });
   let runDir;
   for (let i = 1; ; i++) {
-    runDir = path.join(a.root, `${local}-${a.mode}${i > 1 ? '-' + i : ''}`);
+    runDir = path.join(a.root, `${local}-${a.mode}${proj ? '-' + proj.name.replace(/[^\w.-]+/g, '_') : ''}${i > 1 ? '-' + i : ''}`);
     try {
       fs.mkdirSync(runDir, { mode: 0o700 });
       break;
@@ -1127,6 +1300,7 @@ function main() {
     mode: a.mode,
     window: a.mode === 'week' ? { since: new Date(sinceMs).toISOString(), until: now.toISOString() } : null,
     session: a.session || null,
+    project: proj ? { name: proj.name, root: proj.root, orcaRepoIds: proj.ids } : null,
     runDir,
     slices,
     sources: sources.map((s) => ({ name: s.name, units: s.units, tokens: tokens(s.totalChars) })),
@@ -1140,12 +1314,13 @@ function main() {
   const srcNames = [...new Set(slices.map((s) => s.source))].join(', ');
   const win = plan.window ? `${plan.window.since.slice(0, 10)} → ${plan.window.until.slice(0, 10)}` : tilde(plan.session);
   const om = plan.ownerMsgs ? ` · owner msgs kept: ${plan.ownerMsgs.kept}/${plan.ownerMsgs.total}` : '';
-  console.log(`PLAN: ${slices.length} slices · ${srcNames} · ${win}${om} · ${tilde(runDir)}`);
+  const pj = proj ? ` · project ${proj.name} (${tilde(proj.root)})` : '';
+  console.log(`PLAN: ${slices.length} slices${pj} · ${srcNames} · ${win}${om} · ${tilde(runDir)}`);
   for (const s of slices) console.log(`  ${s.name}  ${Math.round(s.tokens / 1000)}k tok  ${s.units} units${s.ownerMsgs ? `  ${s.ownerMsgs} owner msgs` : ''}  ${s.span}`);
   console.log('sources (stripped, in window): ' + plan.sources.map((s) => `${s.name} ${s.units} units ${Math.round(s.tokens / 1000)}k tok`).join(' · '));
   if (dropped.length) for (const d of dropped) console.log(`DROPPED: ${d.source} ${Math.round(d.tokens / 1000)}k tok in ${d.units} units${d.newestDropped ? `, newest dropped message ${d.newestDropped} UTC` : ''}`);
   else console.log('DROPPED: nothing');
-  console.log(`excluded: ${excluded.temp} temp-dir sessions, ${excluded.retro} retro-worker sessions, ${excluded.titles || 0} chat-title helpers, ${excluded.empty} with no messages in the window`);
+  console.log(`excluded: ${excluded.temp} temp-dir sessions, ${excluded.retro} retro-worker sessions, ${excluded.titles || 0} chat-title helpers, ${excluded.empty} with no messages in the window${proj ? `, ${excluded.otherProject} sessions and prorab runs of other projects` : ''}`);
   console.log(`previous summaries: ${previous.length}`);
   console.log(`plan.json: ${tilde(path.join(runDir, 'plan.json'))}`);
 }
