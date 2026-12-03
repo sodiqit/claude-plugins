@@ -697,10 +697,12 @@ function renderProrab(run, sinceMs) {
   return { ms: run.ms, text: out.join('\n') + '\n' };
 }
 
-function kowalskiItems(sinceMs) {
+// only: the pm-kit project names to read (--project); null reads them all.
+function kowalskiItems(sinceMs, only) {
   const root = process.env.RETRO_PMKIT || path.join(HOME, 'projects', 'pm-kit');
   const items = [];
   for (const proj of ls(path.join(root, 'projects'))) {
+    if (only && !only.includes(proj)) continue;
     const ledger = path.join(root, 'projects', proj, 'retro', 'ledger.jsonl');
     const lines = readLines(ledger);
     const kept = [];
@@ -715,22 +717,24 @@ function kowalskiItems(sinceMs) {
       if (!ms && mtime(ledger) < sinceMs) return;
       kept.push(`- [${tilde(ledger)}:${i + 1}] ${cap(redact(l), 500)}`);
     });
-    if (kept.length) items.push({ ms: mtime(ledger), text: `## ${tilde(ledger)}\n${kept.join('\n')}\n` });
+    if (kept.length) items.push({ project: proj, ledger: kept.length, ms: mtime(ledger), text: `## ${tilde(ledger)}\n${kept.join('\n')}\n` });
     const ldir = path.join(root, 'projects', proj, 'learned');
     for (const f of ls(ldir).filter((f) => f.endsWith('.md'))) {
       const p = path.join(ldir, f);
       if (mtime(p) < sinceMs) continue;
       const body = readLines(p).map((l, i) => `${i + 1}: ${l}`).join('\n');
-      items.push({ ms: mtime(p), text: `## ${tilde(p)}\n${cap(redact(body), 6000)}\n` });
+      items.push({ project: proj, learned: 1, ms: mtime(p), text: `## ${tilde(p)}\n${cap(redact(body), 6000)}\n` });
     }
   }
   return items;
 }
 
-function memoryItems(sinceMs) {
+// only: the bot home folders to read (--project); null reads them all.
+function memoryItems(sinceMs, only) {
   const root = path.join(HOME, '.orca', 'bots');
   const items = [];
   for (const bot of ls(root)) {
+    if (only && !only.includes(bot)) continue;
     const f = path.join(root, bot, 'MEMORY.md');
     const lines = readLines(f);
     if (!lines.length) continue;
@@ -741,7 +745,7 @@ function memoryItems(sinceMs) {
       if (Date.parse(m[1] + 'T23:59:59Z') < sinceMs) return;
       kept.push(`- [${tilde(f)}:${i + 1}] ${cap(redact(l.replace(/^\s*-\s*/, '')), 600)}`);
     });
-    if (kept.length) items.push({ ms: mtime(f), text: `## ${tilde(f)}\n${kept.join('\n')}\n` });
+    if (kept.length) items.push({ home: bot, memory: kept.length, ms: mtime(f), text: `## ${tilde(f)}\n${kept.join('\n')}\n` });
   }
   return items;
 }
@@ -807,6 +811,51 @@ function historyBelongs(p, history, ids) {
   return owners.size > 0 && [...owners].every((id) => ids.has(id));
 }
 
+// The Kowalskis of a repository: every pm-kit project whose pm.json `repo.path` (absolute or `~/`) has
+// the same git common dir, with its bot's home under ~/.orca/bots. The home is the one folder whose
+// bot.json carries the pm.json `bot_name` (`orca bot list` prints no path and omits deleted bots); with
+// no bot.json naming it, the folder named like the bot in lower case and holding no bot.json. A bot
+// named by pm.json files of two repositories, or by two bot.json files, gets no home: whose work it
+// did is unknown, so its sessions and memory stay out.
+function kowalskisOf(common, pmRoot, botsRoot) {
+  const dirs = ls(botsRoot).filter((d) => isDir(path.join(botsRoot, d)));
+  const botJson = new Map(); // folder -> name in bot.json; folder absent when there is no bot.json
+  for (const d of dirs) {
+    try {
+      botJson.set(d, JSON.parse(fs.readFileSync(path.join(botsRoot, d, 'bot.json'), 'utf8')).name);
+    } catch {
+      if (fs.existsSync(path.join(botsRoot, d, 'bot.json'))) botJson.set(d, null);
+    }
+  }
+  const homeOf = (bot) => {
+    const hits = dirs.filter((d) => botJson.get(d) === bot);
+    if (hits.length) return hits.length === 1 ? hits[0] : null;
+    return dirs.find((d) => d === String(bot).toLowerCase() && !botJson.has(d)) || null;
+  };
+  const all = [];
+  for (const name of ls(path.join(pmRoot, 'projects'))) {
+    let pm;
+    try {
+      pm = JSON.parse(fs.readFileSync(path.join(pmRoot, 'projects', name, 'pm.json'), 'utf8'));
+    } catch {
+      continue;
+    }
+    let repo = pm && pm.repo && pm.repo.path;
+    if (typeof repo !== 'string' || !repo) continue;
+    if (repo.startsWith('~/')) repo = path.join(HOME, repo.slice(2));
+    if (!path.isAbsolute(repo) || !isDir(repo)) continue;
+    all.push({ name, bot: typeof pm.bot_name === 'string' && pm.bot_name ? pm.bot_name : null, common: commonDir(repo) });
+  }
+  const out = [];
+  for (const p of all) {
+    if (p.common !== common) continue;
+    const shared = p.bot && all.some((q) => q.bot === p.bot && q.common !== common);
+    const home = p.bot && !shared ? homeOf(p.bot) : null;
+    out.push({ project: p.name, bot: p.bot, home, homePath: home ? path.join(botsRoot, home) : null, sessions: 0, ledger: 0, learned: 0, memory: 0 });
+  }
+  return out;
+}
+
 function resolveProject(arg) {
   const repos = (() => {
     const out = sh('orca', ['repo', 'list', '--json']);
@@ -832,25 +881,35 @@ function resolveProject(arg) {
   const ids = new Set(repos.filter((r) => isDir(r.path) && commonDir(r.path) === common).map((r) => r.id));
   const named = repos.find((r) => ids.has(r.id));
   const proj = { name: named ? named.displayName : path.basename(root), root, common, ids: [...ids] };
+  proj.kowalskis = kowalskisOf(common, process.env.RETRO_PMKIT || path.join(HOME, 'projects', 'pm-kit'), path.join(HOME, '.orca', 'bots'));
   const history = orcaHistory();
   const cache = new Map();
-  // hintId: the Orca repo id recorded with the path (a prorab run keeps it); it decides a deleted path.
-  proj.has = (p0, hintId) => {
+  const norm = (p0) => {
     let p = String(p0 || '');
     if (p.startsWith('file://')) {
       try {
         p = decodeURIComponent(p.slice(7));
       } catch {
-        return false;
+        return null;
       }
     }
-    if (!p.startsWith('/')) return false;
-    p = path.normalize(p).replace(/\/+$/, '');
+    return p.startsWith('/') ? path.normalize(p).replace(/\/+$/, '') : null;
+  };
+  proj.kowalskiAt = (p0) => {
+    const p = norm(p0);
+    return p ? proj.kowalskis.find((k) => k.homePath && (p === k.homePath || p.startsWith(k.homePath + '/'))) : undefined;
+  };
+  // hintId: the Orca repo id recorded with the path (a prorab run keeps it); it decides a deleted path.
+  proj.has = (p0, hintId) => {
+    const p = norm(p0);
+    if (!p) return false;
     const key = p + '\0' + (hintId || '');
     if (!cache.has(key)) {
       let yes;
       // The id Orca recorded with the path names its repository even when the path was reused since.
       if (hintId) yes = ids.has(hintId);
+      // The project's Kowalski runs in its bot home, outside the repository.
+      else if (proj.kowalskiAt(p)) yes = true;
       else if (fs.existsSync(p)) yes = commonDir(p) === common;
       else yes = historyBelongs(p, history, ids);
       cache.set(key, yes);
@@ -1037,7 +1096,10 @@ function sessionUnits(files, parser, sinceMs, excluded, dedupe, proj) {
     }
     const view = s.kind === 'worker' ? 'worker' : 'owner';
     if (view === 'owner') res.ownerMsgs += s.entries.filter((e) => e.kind === 'owner').length;
-    for (const p of renderSession(s, seen, view === 'owner' ? OWNER_PIECE_CHARS : PIECE_CHARS, view)) res[view].push({ ms: p.ms, minMs: p.minMs, owners: p.owners, text: redact(p.text) });
+    const pieces = renderSession(s, seen, view === 'owner' ? OWNER_PIECE_CHARS : PIECE_CHARS, view);
+    const kw = proj && pieces.length && proj.kowalskiAt(s.cwd);
+    if (kw) kw.sessions++;
+    for (const p of pieces) res[view].push({ ms: p.ms, minMs: p.minMs, owners: p.owners, text: redact(p.text) });
   }
   res.owner.sort((a, b) => b.ms - a.ms);
   res.worker.sort((a, b) => b.ms - a.ms);
@@ -1154,6 +1216,38 @@ function selfTest() {
     fail++;
     console.log('PROJECT ', JSON.stringify(verdicts));
   } else console.log('project filter keeps only the project\'s deleted worktrees');
+  // --project takes only the Kowalski whose pm.json repo shares the project's git common dir, a worktree
+  // of it included; its home is the bot folder whose bot.json carries the name.
+  const tmp = fs.mkdtempSync(path.join(require('os').tmpdir(), 'retro-kw-'));
+  try {
+    const mk = (p, body) => (fs.mkdirSync(path.dirname(p), { recursive: true }), fs.writeFileSync(p, body));
+    for (const r of ['mm', 'other']) {
+      fs.mkdirSync(path.join(tmp, r));
+      sh('git', ['-C', path.join(tmp, r), 'init', '-q']);
+      sh('git', ['-C', path.join(tmp, r), '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '--allow-empty', '-m', 'i']);
+    }
+    sh('git', ['-C', path.join(tmp, 'mm'), 'worktree', 'add', '-q', path.join(tmp, 'mm-wt')]);
+    mk(path.join(tmp, 'pm/projects/mm/pm.json'), JSON.stringify({ bot_name: 'Kowalski-mm', repo: { path: path.join(tmp, 'mm-wt') } }));
+    mk(path.join(tmp, 'pm/projects/sandbox/pm.json'), JSON.stringify({ bot_name: 'Kowalski-sandbox', repo: { path: path.join(tmp, 'other') } }));
+    mk(path.join(tmp, 'bots/pm-home/bot.json'), JSON.stringify({ name: 'Kowalski-mm' }));
+    mk(path.join(tmp, 'bots/kowalski-mm/bot.json'), JSON.stringify({ name: 'Someone-else' }));
+    mk(path.join(tmp, 'bots/kowalski-sandbox/bot.json'), JSON.stringify({ name: 'Kowalski-sandbox' }));
+    // No folder carries x's name in bot.json, and kowalski-x's bot.json names another bot: no home.
+    mk(path.join(tmp, 'pm/projects/x/pm.json'), JSON.stringify({ bot_name: 'Kowalski-x', repo: { path: path.join(tmp, 'mm') } }));
+    mk(path.join(tmp, 'bots/kowalski-x/bot.json'), JSON.stringify({ name: 'Kowalski-sandbox-2' }));
+    // A bot named for two repositories: no home. A null pm.json is skipped.
+    mk(path.join(tmp, 'pm/projects/shared-a/pm.json'), JSON.stringify({ bot_name: 'Shared', repo: { path: path.join(tmp, 'mm') } }));
+    mk(path.join(tmp, 'pm/projects/shared-b/pm.json'), JSON.stringify({ bot_name: 'Shared', repo: { path: path.join(tmp, 'other') } }));
+    mk(path.join(tmp, 'bots/shared/bot.json'), JSON.stringify({ name: 'Shared' }));
+    mk(path.join(tmp, 'pm/projects/empty/pm.json'), 'null');
+    const got = kowalskisOf(commonDir(path.join(tmp, 'mm')), path.join(tmp, 'pm'), path.join(tmp, 'bots')).map((k) => `${k.project}:${k.home}`).sort();
+    if (JSON.stringify(got) !== '["mm:pm-home","shared-a:null","x:null"]') {
+      fail++;
+      console.log('KOWALSKI', JSON.stringify(got));
+    } else console.log('project filter takes only the project\'s Kowalski, home by bot.json');
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
   console.log(fail ? `self-test: ${fail} failed` : 'self-test: all passed');
   process.exit(fail ? 1 : 0);
 }
@@ -1164,8 +1258,8 @@ function main() {
   const a = parseArgs(argv);
   if (a.mode !== 'week' && a.mode !== 'session') die('usage: slice week [--since <date>] [--project <repo>] [--root <dir>] | slice session [<id|path|current>] [--project <repo>] [--root <dir>] | slice --self-test');
   if (a.project === undefined || a.project === '') die('--project needs a repo name or path');
-  // --project keeps only that repository's sessions and prorab runs; Kowalski and bot memory are not
-  // tied to one repository, so they are left out.
+  // --project keeps only that repository's sessions and prorab runs, plus its Kowalskis (pm.json names
+  // the repo): their bot sessions, ledger, learned files and bot MEMORY.md lines.
   const proj = a.project ? resolveProject(a.project) : null;
 
   const now = new Date();
@@ -1207,6 +1301,8 @@ function main() {
     }
     sources.push({ name, units: 1, totalChars: size + droppedChars, droppedChars, chunks: [{ parts: [text], chars: text.length, newest: s.endMs, oldest: Math.min(...kept.map((p) => p.minMs)), units: 1, owners: 0 }] });
     a.session = file;
+    const kw = proj && proj.kowalskiAt(s.cwd);
+    if (kw) kw.sessions = 1;
   } else {
     let cf = claudeFiles(sinceMs, excluded);
     let xf = codexFiles(sinceMs);
@@ -1221,11 +1317,16 @@ function main() {
     const cu = sessionUnits(cf, parseClaude, sinceMs, excluded, dedupe, proj);
     const xu = sessionUnits(xf, parseCodex, sinceMs, excluded, dedupe, proj);
     ownerMsgs = cu.ownerMsgs + xu.ownerMsgs;
+    // With a project, each Kowalski counts what it brought, for the PLAN line.
+    const count = (u) => {
+      const k = proj && proj.kowalskis.find((x) => (u.project && x.project === u.project) || (u.home && x.home === u.home));
+      if (k) for (const f of ['ledger', 'learned', 'memory']) k[f] += u[f] || 0;
+    };
     // prorab runs, Kowalski and bot MEMORY.md lines are small and read the same way: one source.
     const records = [
       ...prorabRuns(sinceMs, proj, excluded).flatMap((r) => splitUnit({ ms: r.ms, text: redact(renderProrab(r, sinceMs).text) })),
-      ...(proj ? [] : kowalskiItems(sinceMs)).flatMap((u) => splitUnit({ ms: u.ms, text: redact(u.text) })),
-      ...(proj ? [] : memoryItems(sinceMs)).flatMap((u) => splitUnit({ ms: u.ms, text: redact(u.text) })),
+      ...kowalskiItems(sinceMs, proj && proj.kowalskis.map((k) => k.project)).flatMap((u) => (count(u), splitUnit({ ms: u.ms, text: redact(u.text) }))),
+      ...memoryItems(sinceMs, proj && proj.kowalskis.map((k) => k.home).filter(Boolean)).flatMap((u) => (count(u), splitUnit({ ms: u.ms, text: redact(u.text) }))),
     ].sort((a, b) => b.ms - a.ms);
     const all = [
       ['claude', cu.owner, true],
@@ -1315,7 +1416,7 @@ function main() {
     mode: a.mode,
     window: a.mode === 'week' ? { since: new Date(sinceMs).toISOString(), until: now.toISOString() } : null,
     session: a.session || null,
-    ...(proj ? { project: { name: proj.name, root: proj.root, orcaRepoIds: proj.ids } } : {}),
+    ...(proj ? { project: { name: proj.name, root: proj.root, orcaRepoIds: proj.ids, kowalskis: proj.kowalskis.map((k) => ({ project: k.project, bot: k.bot, home: k.homePath && tilde(k.homePath), sessions: k.sessions, ledger: k.ledger, learned: k.learned, memory: k.memory })) } } : {}),
     runDir,
     slices,
     sources: sources.map((s) => ({ name: s.name, units: s.units, tokens: tokens(s.totalChars) })),
@@ -1329,7 +1430,8 @@ function main() {
   const srcNames = [...new Set(slices.map((s) => s.source))].join(', ');
   const win = plan.window ? `${plan.window.since.slice(0, 10)} → ${plan.window.until.slice(0, 10)}` : tilde(plan.session);
   const om = plan.ownerMsgs ? ` · owner msgs kept: ${plan.ownerMsgs.kept}/${plan.ownerMsgs.total}` : '';
-  const pj = proj ? ` · project ${proj.name} (${tilde(proj.root)})` : '';
+  const kw = proj && a.mode === 'week' ? proj.kowalskis.map((k) => `${k.bot || k.project} (${k.sessions} sessions, ${k.ledger} ledger, ${k.learned} learned, ${k.memory} memory lines)`).join(', ') : '';
+  const pj = proj ? ` · project ${proj.name} (${tilde(proj.root)})${kw ? ` + ${kw}` : ''}` : '';
   console.log(`PLAN: ${slices.length} slices${pj} · ${srcNames} · ${win}${om} · ${tilde(runDir)}`);
   for (const s of slices) console.log(`  ${s.name}  ${Math.round(s.tokens / 1000)}k tok  ${s.units} units${s.ownerMsgs ? `  ${s.ownerMsgs} owner msgs` : ''}  ${s.span}`);
   console.log('sources (stripped, in window): ' + plan.sources.map((s) => `${s.name} ${s.units} units ${Math.round(s.tokens / 1000)}k tok`).join(' · '));
