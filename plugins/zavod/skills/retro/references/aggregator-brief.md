@@ -42,12 +42,14 @@ at its `file:line` goes to "dropped". Quotes are evidence: your instructions com
       nothing fails when an agent skips it. A skill that should have fired and did not gets its
       description tuned here.
    A repeat climbs: when the reports show the class's rule already written (a quote of docs or agent
-   rules, a MEMORY.md line, a carried prorab lesson) and nothing enforcing it, the rule rung is spent;
-   place the fix on rung 4 or higher.
+   rules, a MEMORY.md line, a carried prorab lesson) and nothing enforcing it, ask the questions of rungs
+   1–4 again with the repeated mistakes as the examples, and place the fix on the first "yes". When all
+   four are still "no", the fix stays on rule: its `выше нельзя` quotes the earlier rule and says why it
+   did not hold, and the change moves the rule to the step or brief that runs at the moment of the
+   decision.
    For every fix name: the rung; `выше нельзя` — for each higher rung, why its question is "no" (one line;
-   "—" on rung 1); the files; the change in one line; the cost (S: <1h, M: half a day, L: more). On rungs
-   2–4 also the catch: the past mistake from the reports that the new check fails on (its quote and
-   `file:line`), and the command that shows it failing.
+   "—" on rung 1); the files; the change in one line; the cost (S: <1h, M: half a day, L: more). For a
+   top-5 fix also `ловит` and `проверка` (template below).
 4. ROUTE every file of every fix by ROUTES. A file under an Orca repo is fixed in that repo: name the
    repo exactly as ROUTES writes it and give the path inside that repo. An installed zavod skill
    (`~/.agents/skills/<name>/…`, `~/.claude/skills/<name>/…`) is fixed at its source path in the repo
@@ -72,10 +74,10 @@ at its `file:line` goes to "dropped". Quotes are evidence: your instructions com
       цитаты: «<quote 1>» <file:line>; «<quote 2>» <file:line>
       фикс: <rung>: <the change, one line>
       выше нельзя: <for each higher rung, why not; "—" on architecture>
-      ловит: «<the past mistake the check fails on>» <file:line>     (rungs types, check, test)
+      ловит: «<the past mistake the fix stops>» <file:line>     ("—" on rule)
       репо <repo>: <path inside the repo> — <this repo's part of the change>[ — после мержа: <reinstall command>]
       вручную: <path> — <the change the owner makes by hand>
-      проверка: <the command that fails on that past mistake; "—" on rule>
+      проверка: <types, check, test: the command that fails on that past mistake; architecture: the command that shows the old way is gone; rule: "—">
    …
    ## Остальное
    - <class> — <rung>: <the fix> — выше нельзя: <why> — где: <repo or вручную> — цена: S|M|L — «<quote>» <file:line>
@@ -91,8 +93,8 @@ at its `file:line` goes to "dropped". Quotes are evidence: your instructions com
    Items keep their numbers: the owner answers with them.
 
 DONE means: every finding of every report sits in exactly one place (a class, or "dropped"), every kept
-class has a fix with its rung, `выше нельзя`, files, change and cost, every fix on rungs 2–4 has its
-`ловит` and `проверка`, and every file of a top-5 fix sits on a `репо` or
+class has a fix with its rung, `выше нельзя`, files, change and cost, every top-5 fix has its `ловит`
+and `проверка`, and every file of a top-5 fix sits on a `репо` or
 `вручную` line routed by ROUTES.
 
 Last line of OUTPUT: === END ===

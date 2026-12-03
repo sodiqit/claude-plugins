@@ -755,7 +755,9 @@ function memoryItems(sinceMs) {
 
 function sh(cmd, args) {
   try {
-    return execFileSync(cmd, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 20000 }).trim();
+    // GIT_DIR and friends from the caller would make every probe answer for one repository.
+    const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_')));
+    return execFileSync(cmd, args, { encoding: 'utf8', env, stdio: ['ignore', 'pipe', 'ignore'], timeout: 20000 }).trim();
   } catch {
     return null;
   }
@@ -834,13 +836,22 @@ function resolveProject(arg) {
   const cache = new Map();
   // hintId: the Orca repo id recorded with the path (a prorab run keeps it); it decides a deleted path.
   proj.has = (p0, hintId) => {
-    const p = String(p0 || '').replace(/^file:\/\//, '').replace(/\/+$/, '');
+    let p = String(p0 || '');
+    if (p.startsWith('file://')) {
+      try {
+        p = decodeURIComponent(p.slice(7));
+      } catch {
+        return false;
+      }
+    }
     if (!p.startsWith('/')) return false;
+    p = path.normalize(p).replace(/\/+$/, '');
     const key = p + '\0' + (hintId || '');
     if (!cache.has(key)) {
       let yes;
-      if (fs.existsSync(p)) yes = commonDir(p) === common;
-      else if (hintId) yes = ids.has(hintId);
+      // The id Orca recorded with the path names its repository even when the path was reused since.
+      if (hintId) yes = ids.has(hintId);
+      else if (fs.existsSync(p)) yes = commonDir(p) === common;
       else yes = historyBelongs(p, history, ids);
       cache.set(key, yes);
     }
@@ -849,8 +860,11 @@ function resolveProject(arg) {
   return proj;
 }
 
-// The cwd parseClaude / parseCodex would record, read without parsing the whole session.
+// The cwd parseClaude / parseCodex would record, read without parsing the whole session. Codex: the
+// last session_meta cwd (a fork carries its parent's first), else the first turn_context cwd.
 function fileCwd(file) {
+  let meta = '';
+  let turn = '';
   for (const raw of readLines(file)) {
     if (!raw || raw[0] !== '{' || !raw.includes('"cwd"')) continue;
     let o;
@@ -860,12 +874,13 @@ function fileCwd(file) {
       continue;
     }
     const p = o.payload || {};
-    if (o.type === 'session_meta' && p.cwd) return p.cwd;
-    if (o.type === 'turn_context' && p.cwd) return p.cwd;
+    if (o.type === 'session_meta' && p.cwd) meta = p.cwd;
+    else if (o.type === 'turn_context' && p.cwd && !turn) turn = p.cwd;
+    else if (meta || turn) continue;
     const queued = o.type === 'attachment' && o.attachment && o.attachment.type === 'queued_command';
     if ((o.type === 'user' || o.type === 'assistant' || queued) && !o.isSidechain && o.cwd) return o.cwd;
   }
-  return '';
+  return meta || turn;
 }
 
 // ---------- discovery ----------
@@ -1148,7 +1163,7 @@ function main() {
   if (argv[0] === '--self-test') return selfTest();
   const a = parseArgs(argv);
   if (a.mode !== 'week' && a.mode !== 'session') die('usage: slice week [--since <date>] [--project <repo>] [--root <dir>] | slice session [<id|path|current>] [--project <repo>] [--root <dir>] | slice --self-test');
-  if (a.project === undefined) die('--project needs a repo name or path');
+  if (a.project === undefined || a.project === '') die('--project needs a repo name or path');
   // --project keeps only that repository's sessions and prorab runs; Kowalski and bot memory are not
   // tied to one repository, so they are left out.
   const proj = a.project ? resolveProject(a.project) : null;
@@ -1300,7 +1315,7 @@ function main() {
     mode: a.mode,
     window: a.mode === 'week' ? { since: new Date(sinceMs).toISOString(), until: now.toISOString() } : null,
     session: a.session || null,
-    project: proj ? { name: proj.name, root: proj.root, orcaRepoIds: proj.ids } : null,
+    ...(proj ? { project: { name: proj.name, root: proj.root, orcaRepoIds: proj.ids } } : {}),
     runDir,
     slices,
     sources: sources.map((s) => ({ name: s.name, units: s.units, tokens: tokens(s.totalChars) })),
