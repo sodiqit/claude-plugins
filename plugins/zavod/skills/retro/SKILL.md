@@ -54,8 +54,10 @@ start and every wait of a run is a `START` call (Flow).
   Owner sessions (someone typed into them) fill the slices first and keep every owner message; worker
   runs, exec runs and automations are compressed to brief, failures, review rounds and final report.
 - `--project <repo>` (an Orca repo name or a path) narrows either mode to one repository: its Claude
-  and Codex sessions (cwd in the repository or any of its worktrees, Orca workspaces included) and its
-  prorab runs; Kowalski and bot memory are left out. `/retro --project <repo>` with no session is
+  and Codex sessions (cwd in the repository or any of its worktrees, Orca workspaces included), its
+  prorab runs, and its Kowalski: every pm-kit project whose `pm.json` `repo.path` is in the repository
+  brings its bot's sessions (cwd in the bot home under `~/.orca/bots/`), its ledger and `learned/*.md`,
+  and its bot's dated `MEMORY.md` lines. `/retro --project <repo>` with no session is
   `slice week --project <repo>` (the last 7 days); with a session, the slicer refuses one from another
   repository. The slicer decides membership by git common dir, or Orca's repo id for a deleted worktree.
 
@@ -70,7 +72,7 @@ to answer the mail a wait shows you.
 
 1. **Slice.** `node <this skill>/scripts/slice week [--since <date>] [--project <repo>]` or
    `node <this skill>/scripts/slice session [<id|path>] [--project <repo>]`. It prints the plan and writes
-   `<run dir>/plan.json`. Show the owner its `PLAN:` line as printed (`N slices[ · project <name> (<path>)] · <sources> · <window> · owner msgs kept: N/M · <run dir>`),
+   `<run dir>/plan.json`. Show the owner its `PLAN:` line as printed (`N slices[ · project <name> (<path>)[ + <bot> (<counts>)]] · <sources> · <window> · owner msgs kept: N/M · <run dir>`),
    plus the `DROPPED:` lines as they are. A non-zero exit (including a failed redaction check) stops the run:
    show the error, start nothing.
 2. **Readers.** For each slice in `plan.json`, fill [references/reader-brief.md](references/reader-brief.md)
