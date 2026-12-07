@@ -27,7 +27,7 @@ Dispatch reports it and it passes the report check.
 {
   "spec": "<path or URL>", "tickets_source": "<dir | issue url>",
   "feature_branch": "<name>", "feature_worktree": "<absolute path>", "feature_worktree_id": "<repoId>::<path>",
-  "base_branch": "main", "run_id": "<orca run id>", "single": false, "parallel": 2, "mode": "full|light", "evaluator": "<agent>[:<model>][:<effort>]", "reviewer": "<agent>[:<model>][:<effort>]", "brain": "<agent>[:<model>][:<effort>]", "run_dir": "<absolute path>",
+  "base_branch": "main", "run_id": "<orca run id>", "single": false, "parallel": 2, "mode": "full|light", "evaluator": "<agent>[:<model>][:<effort>]", "reviewer": "<agent>[:<model>][:<effort>]", "brain": "<agent>[:<model>][:<effort>]", "rejected_findings": "<absolute path | null>", "run_dir": "<absolute path>",
   "status": "running|blocked|delivered|merged", "started_at": "<ISO 8601>", "finished_at": null,
   "phase": "batches|final-gate|delivery|cleanup",
   "repo": { "gate": "<command>", "full_gate": "<command or same>", "naming": "<rule>", "commit": "<rule>",
@@ -74,6 +74,8 @@ Dispatch reports it and it passes the report check.
 absent); how a value becomes `worker-start` flags, or the coordinator's launch command for `brain`, is in
 `SKILL.md`. A state written before a flag existed lacks its field: read it as `claude`. A `--brain` in the
 call of a resumed session that differs from the recorded one replaces it from the next rotation on.
+`rejected_findings` is the `--rejected-findings` path as given, `null` without the flag; a state that lacks
+the field reads as `null`. A path in the call of a resumed session replaces the recorded one.
 
 `seams` is the text of the SEAMS block, the same in the executor and the evaluator briefs. `untested`
 collects every line that went into a `NO TEST REACHES THIS CODE` slot (`reason: no test`) and every range
