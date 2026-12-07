@@ -22,6 +22,10 @@ or how far it searches — "this is the last round", "probe beyond the table", "
 ticket" — goes nowhere. Neither does a design of a fix: a rework brief carries the findings, and the way
 to close them is the executor's.
 
+The line marked `[rejected findings:]` in the evaluator, review and repair templates goes in, as written
+with the path filled in, when `rejected_findings` of `state.json` holds a path; with `null` it is left out.
+The brief names the file and never copies it: the owner's bank can grow while the run goes on.
+
 ## Executor
 
 In a one-ticket spec (`"single": true`) fill the template with the feature worktree and the feature branch
@@ -220,6 +224,11 @@ ACCEPTED RISKS — the owner accepted them in the spec's risk map, verbatim with
   a major finding: the owner chose to keep the code small instead. A REPRO or a mutant whose harm is the
   consequence of an accepted risk is no finding.
 
+[rejected findings:] REJECTED FINDINGS: Before you report or repair a finding, read `<rejected_findings
+  path>` and check the finding against it. Do not report or repair a finding of a class it lists.
+  A finding dropped this way is no BLOCKER and no GAP: at most one line
+  "rejected by the bank: <finding>" in the report.
+
 NO TEST REACHES THIS CODE — the missing test is accepted, the code is not:
   - <code that a report names as having no automated test — one line each, with its source; or "none">
   The missing test is not a finding. The code under it is yours all the same: run it where you can, read
@@ -388,6 +397,10 @@ WHAT LANDED IN THIS BATCH: <ticket id — goal — merge sha>, …
 WHAT IS RED (verbatim): <gate command and its failing output>
 Fix the integration, not the tickets' intentions: if a ticket's behaviour must change, say so in the report
 as a finding against that ticket. No weakened or deleted tests. Rerun <gate>; attach the output.
+[rejected findings:] REJECTED FINDINGS: Before you report or repair a finding, read `<rejected_findings
+  path>` and check the finding against it. Do not report or repair a finding of a class it lists.
+  A finding dropped this way needs no commit: at most one line "rejected by the bank: <finding>" in the
+  report.
 REPORT: <report path>, STATUS: DONE | NO-COMMIT, === END ===. Then worker_done with the matching outcome.
 ```
 
@@ -420,6 +433,10 @@ range>.
 REPOSITORY CUSTOMS (the profile's local customs, verbatim): <custom, one per line>
 ACCEPTED RISKS (the spec's risk map, verbatim): <risk: its consequence, one per line — or "none">
   No finding asks for code that closes one. Code the range adds only to close one is a major finding.
+[rejected findings:] REJECTED FINDINGS: Before you report or repair a finding, read `<rejected_findings
+  path>` and check the finding against it. Do not report or repair a finding of a class it lists.
+  A finding dropped this way is no finding of any severity: at most one line
+  "rejected by the bank: <finding>" in the report.
 ASSIGNMENT: <the line of this axis from the table>
 Do not ask for the fixed point, the spec or the standards: all are given here. If you cannot load the
 skill: <FALLBACK — for the zavod skill of this axis: read

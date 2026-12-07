@@ -8,7 +8,8 @@ description: >-
   the gate alone, one code review per batch of tickets and one of the whole feature). A spec that is itself one ticket runs in the feature
   worktree alone and opens one PR into the base branch. `/prorab <spec> [--tickets <dir|issue>]
   [--parallel <n>] [--light] [--evaluator <agent>[:<model>][:<effort>]]
-  [--reviewer <agent>[:<model>][:<effort>]] [--brain <agent>[:<model>][:<effort>]] [--resume]`.
+  [--reviewer <agent>[:<model>][:<effort>]] [--rejected-findings <path>]
+  [--brain <agent>[:<model>][:<effort>]] [--resume]`.
 ---
 
 # prorab — implement a spec as Orca child worktrees and PRs
@@ -22,7 +23,7 @@ this machine, and nothing here knows a particular repository.
 ```text
 /prorab <spec> [--tickets <dir|issue>] [--parallel <n>] [--light]
   [--evaluator <agent>[:<model>][:<effort>]] [--reviewer <agent>[:<model>][:<effort>]]
-  [--brain <agent>[:<model>][:<effort>]] [--resume]
+  [--rejected-findings <path>] [--brain <agent>[:<model>][:<effort>]] [--resume]
 ```
 
 - `<spec>` — a file path or a URL (a GitHub issue, a tracker page). `--tickets` — a directory of ticket
@@ -52,6 +53,13 @@ this machine, and nothing here knows a particular repository.
   ticket's depth gives. Light mode starts no evaluator, so there the flag does nothing.
 - `--reviewer <agent>[:<model>][:<effort>]` — which agent runs the code reviews (the batch reviews of light
   mode and the final review). Default: the profile's `reviewer` slot, else **claude**, on `opus` at `medium`.
+- `--rejected-findings <path>` — the absolute path of a Markdown file outside the repository: the bank of
+  finding classes the owner rejected for this project, such as a malformed message on a queue that only
+  the project's own services publish to. Every evaluator, review and repair brief then carries its
+  `REJECTED FINDINGS` line (`references/briefs.md`), which names the path: the worker reads the file when
+  it judges, never a copy, because the bank can grow during the run. Recorded in `state.json` as
+  `rejected_findings`; a resumed or rotated session takes it from there. Default: none, and no brief
+  carries the line.
 - `--brain <agent>[:<model>][:<effort>]` — the coordinator itself: the Stage 2 session and every successor
   after a rotation ([Brain launch](#brain-launch)). Default: `claude` on the launcher's own model and effort.
 - `--resume` — continue a run from its recorded state; the second stage below always carries it.
@@ -80,8 +88,8 @@ the Orca rule on `--effort` does not apply. A part left out passes no flag. The 
   `/prorab` in the prompt, so Codex runs this installed copy and not one of its own.
 
 `<prompt>` is the coordinator call: `/prorab <spec> [--tickets …] [--parallel n] [--light]
-[--evaluator …] [--reviewer …] [--brain …] --resume`. A coordinator that waits on a prompt nobody answers
-stops the run, so the permission flag is part of every launch.
+[--evaluator …] [--reviewer …] [--rejected-findings …] [--brain …] --resume`. A coordinator that waits on
+a prompt nobody answers stops the run, so the permission flag is part of every launch.
 
 ## Step 0 — the Orca guides, before any Orca command
 
@@ -110,12 +118,13 @@ follow it.
 
 1. Read the repository facts (next section) and the spec title — enough to name the branch. Check the
    agent values (`--evaluator`, `--reviewer`, `--brain`): one that does not parse, or a Codex effort with no model in
-   the Codex config to go with it, is reported now, and nothing is created.
+   the Codex config to go with it, is reported now, and nothing is created. So is a `--rejected-findings`
+   path that is not absolute or not a readable file.
 2. Create the feature worktree with the coordinator inside it and stop:
 
    ```text
    orca worktree create --name <feature branch> --no-parent --setup run --agent claude \
-     --prompt "/prorab <spec> [--tickets …] [--parallel n] [--light] [--evaluator …] [--reviewer …] --resume" \
+     --prompt "/prorab <spec> [--tickets …] [--parallel n] [--light] [--evaluator …] [--reviewer …] [--rejected-findings …] --resume" \
      --comment "prorab: planning" --json
    orca worktree set --worktree branch:<feature branch> --display-name "<spec title>" --json
    ```
