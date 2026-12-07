@@ -224,6 +224,13 @@ ACCEPTED RISKS — the owner accepted them in the spec's risk map, verbatim with
   a major finding: the owner chose to keep the code small instead. A REPRO or a mutant whose harm is the
   consequence of an accepted risk is no finding.
 
+REAL INPUT — every finding names, as path:line, who in the project produces its input or state: a
+  caller, a publisher, a client request, a configuration value. A finding with no producer is no finding:
+  not a BLOCKER, not a GAP.
+  Neither is a "what if" case, even on a real input: a power cut, a short blink of a database or broker,
+  a restart, a process crash between two writes, a race in a window of milliseconds whose outcome is one
+  log row too many or too few. The one exception is a case the spec decides directly.
+
 [rejected findings:] REJECTED FINDINGS: Before you report or repair a finding, read `<rejected_findings
   path>` and check the finding against it. Do not report or repair a finding of a class it lists.
   A finding dropped this way is no BLOCKER and no GAP: at most one line
@@ -397,6 +404,12 @@ WHAT LANDED IN THIS BATCH: <ticket id — goal — merge sha>, …
 WHAT IS RED (verbatim): <gate command and its failing output>
 Fix the integration, not the tickets' intentions: if a ticket's behaviour must change, say so in the report
 as a finding against that ticket. No weakened or deleted tests. Rerun <gate>; attach the output.
+REAL INPUT — every finding you repair or report names, as path:line, who in the project produces its
+  input or state: a caller, a publisher, a client request, a configuration value. A finding with no
+  producer is no finding: do not repair or report it.
+  Neither is a "what if" case, even on a real input: a power cut, a short blink of a database or broker,
+  a restart, a process crash between two writes, a race in a window of milliseconds whose outcome is one
+  log row too many or too few. The one exception is a case the spec decides directly.
 [rejected findings:] REJECTED FINDINGS: Before you report or repair a finding, read `<rejected_findings
   path>` and check the finding against it. Do not report or repair a finding of a class it lists.
   A finding dropped this way needs no commit: at most one line "rejected by the bank: <finding>" in the
@@ -433,6 +446,12 @@ range>.
 REPOSITORY CUSTOMS (the profile's local customs, verbatim): <custom, one per line>
 ACCEPTED RISKS (the spec's risk map, verbatim): <risk: its consequence, one per line — or "none">
   No finding asks for code that closes one. Code the range adds only to close one is a major finding.
+REAL INPUT — every finding names, as path:line, who in the project produces its input or state: a
+  caller, a publisher, a client request, a configuration value. A finding with no producer is no finding
+  of any severity.
+  Neither is a "what if" case, even on a real input: a power cut, a short blink of a database or broker,
+  a restart, a process crash between two writes, a race in a window of milliseconds whose outcome is one
+  log row too many or too few. The one exception is a case the spec decides directly.
 [rejected findings:] REJECTED FINDINGS: Before you report or repair a finding, read `<rejected_findings
   path>` and check the finding against it. Do not report or repair a finding of a class it lists.
   A finding dropped this way is no finding of any severity: at most one line
