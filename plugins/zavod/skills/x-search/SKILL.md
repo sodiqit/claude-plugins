@@ -56,10 +56,11 @@ whole pages of about 20, so `--limit=5` still prints up to 20 rows.
 | Trends | `$XS trends news` (also `sport`, `entertainment`) |
 
 Use `article` when the user pastes an `x.com/i/article/...` link or a tweet whose text is only a
-link to an article: `tweet_details` drops the article body. It takes the tweet that posts the
-article (an `x.com/<user>/status/<id>` link or its id), not the `/i/article/` id, and prints the
-title, the tweet URL and the body with headings, quotes and lists; `[media]` marks an image or
-embed. A tweet without an article exits nonzero with a one-line message. It is one request.
+link to an article: `tweet_details` drops the article body. `article` needs the status link
+(`x.com/<user>/status/<id>`) or the tweet ID of the post that carries the article. An
+`/i/article/` link exits 1, so for one, find the post that carries it and pass that. The command
+prints the title, the tweet URL and the body with headings, quotes and lists; `[media]` marks an
+image or embed. A tweet without an article exits nonzero with a one-line message. It is one request.
 
 User commands take a numeric `USER_ID`, not a handle. Get it from `user_by_login` first; the
 compact profile row prints `id=...`. Tweet IDs are the number at the end of an x.com URL.

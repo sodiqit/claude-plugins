@@ -17,7 +17,7 @@ def tweet_id(arg: str) -> str:
         sys.exit("article: this is an article id, not a tweet; pass the x.com/<user>/status/<id> link that posts it")
     m = re.search(r"/status(?:es)?/(\d+)", arg) or re.fullmatch(r"\s*(\d+)\s*", arg)
     if not m:
-        sys.exit(f"article: not a tweet id or x.com status URL: {arg}")
+        sys.exit("article: expected a tweet ID or x.com status URL")
     return m.group(1)
 
 
