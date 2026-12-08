@@ -18,6 +18,14 @@ if [[ $# -eq 0 ]]; then
   exit 2
 fi
 
+if [[ "$1" == "article" ]]; then
+  # Use twscrape's own interpreter; -I keeps the cwd and script dir off sys.path.
+  py="$(head -1 "$(command -v twscrape)" | sed -n 's/^#! *//p')"
+  [[ -x "${py%% *}" ]] || py=python3
+  shift
+  exec $py -I "$HERE/article.py" "$DB" "$@"
+fi
+
 if [[ $raw -eq 1 ]]; then
   exec twscrape --db "$DB" "$@"
 fi
