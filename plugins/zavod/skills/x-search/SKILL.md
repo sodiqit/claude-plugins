@@ -45,6 +45,7 @@ whole pages of about 20, so `--limit=5` still prints up to 20 rows.
 | --- | --- |
 | Search tweets (Latest tab) | `$XS search "QUERY" --limit=20` |
 | One tweet | `$XS tweet_details TWEET_ID` |
+| X Article (long post) as Markdown | `$XS article TWEET_ID_OR_URL` |
 | Thread (author's own continuation) | `$XS tweet_thread TWEET_ID --limit=30` |
 | Replies to a tweet | `$XS tweet_replies TWEET_ID --limit=30` |
 | Profile by handle | `$XS user_by_login HANDLE` |
@@ -53,6 +54,13 @@ whole pages of about 20, so `--limit=5` still prints up to 20 rows.
 | Followers / following | `$XS followers USER_ID --limit=50`, `$XS following USER_ID --limit=50` |
 | List timeline | `$XS list_timeline LIST_ID --limit=20` |
 | Trends | `$XS trends news` (also `sport`, `entertainment`) |
+
+Use `article` when the user pastes an `x.com/i/article/...` link or a tweet whose text is only a
+link to an article: `tweet_details` drops the article body. `article` needs the status link
+(`x.com/<user>/status/<id>`) or the tweet ID of the post that carries the article. An
+`/i/article/` link exits 1, so for one, find the post that carries it and pass that. The command
+prints the title, the tweet URL and the body with headings, quotes and lists; `[media]` marks an
+image or embed. A tweet without an article exits nonzero with a one-line message. It is one request.
 
 User commands take a numeric `USER_ID`, not a handle. Get it from `user_by_login` first; the
 compact profile row prints `id=...`. Tweet IDs are the number at the end of an x.com URL.
