@@ -1,15 +1,7 @@
 ---
 name: prorab
 disable-model-invocation: true
-description: >-
-  Implement a spec with its tickets as an Orca-supervised run: a feature worktree holds the coordinator,
-  every ticket becomes a child worktree with its own supervised worker and its own PR into the feature
-  branch, and each PR is merged only after an objective gate and an independent evaluator (with `--light`:
-  the gate alone, one code review per batch of tickets and one of the whole feature). A spec that is itself one ticket runs in the feature
-  worktree alone and opens one PR into the base branch. `/prorab <spec> [--tickets <dir|issue>]
-  [--parallel <n>] [--light] [--evaluator <agent>[:<model>][:<effort>]]
-  [--reviewer <agent>[:<model>][:<effort>]] [--rejected-findings <path>]
-  [--brain <agent>[:<model>][:<effort>]] [--resume]`.
+description: Implement a spec and its tickets as an Orca-supervised run, one child worktree and one gated PR per ticket. `/prorab <spec> [flags]`.
 ---
 
 # prorab — implement a spec as Orca child worktrees and PRs
