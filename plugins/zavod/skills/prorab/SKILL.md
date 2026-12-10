@@ -370,7 +370,9 @@ without a rotation.
 1. **Assemble the batch** and record `feature_tip` (the branch SHA every member branches from). Write each
    member's brief and create its task (Initialisation, step 4) — only for a member with no `task_id`. A
    member whose task exists (created at Initialisation, or by an earlier assembly whose launch failed)
-   starts on that `task_id`: one ticket never gets a second task.
+   starts on that `task_id`: one ticket never gets a second task. When its brief file is missing from
+   `briefs/` (a rebuilt run directory), write it back from the task's stored spec, verbatim
+   (`orca orchestration task-list --json --full` returns each task's `spec`), before the start.
 2. **Start the members one by one, in ticket order** — one `worker-start` per member, chunk worktree and
    executor in one call. Never start them in parallel: start the next member only after the previous call
    has returned its receipt, and pause about 3 s between them (`sleep 3` in the same command). Children
