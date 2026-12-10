@@ -759,8 +759,16 @@ Record each finished step in `final` of `state.json`.
    paths of the range, and every `untested` line of `state.json`. Reports go to
    `reports/final-review-r1-<axis>.md`; the review is BLOCKERS when any of the three is, and a report is
    BLOCKERS only with a blocker or major finding: minor findings alone go into the final report. A confirmed
-   blocker gets one repair worker and one more review pass of all three axes; a blocker on the second pass
-   ends the run as blocked.
+   blocker gets one repair worker and one more review pass, sized to the repair: its range is the repair's
+   commits, and it runs only the axes that can find a defect in what the repair changed. Read
+   `git diff --stat` of the repair to choose:
+   - code of a domain — the axes whose findings the repair closed, plus architecture when an import or a
+     module moved;
+   - docs, a skill or a script, with no application code — standards alone;
+   - a change that the gate proves completely (an unused export, a format fix) — no review.
+   Name the chosen axes and the reason in one line of the report to the owner. Three full reviews of a small
+   repair cost runs and find nothing (the owner stopped such a pass). A blocker on the second pass ends the
+   run as blocked.
    In light mode the review runs once and the repair is not reviewed again (Light mode, below). A review
    that the owner orders per ticket on top of the evaluator runs on the ticket's first round only: a later
    round is the evaluator's re-probe.
