@@ -12,7 +12,7 @@ reports/            <ticket id>-<role>-r<round>.md, batch-<id>-review-r1-<axis>.
 tickets/            synthesized tickets only (spec items no ticket covered); the real tickets stay where they are
 STOP                its existence stops the run between batches; the content is not read
 watchdog.pid        the armed reserve timer of `scripts/watchdog.sh`; absent when none is armed
-watchdog.task       the task id of the background `sleep` that is the reserve timer of a coordinator running as an Orca chat; absent when none is armed
+watchdog.task       the task id of the background `sleep` that is the reserve timer of a Claude Code coordinator running as an Orca chat; absent when none is armed
 ```
 
 Roles: `exec`, `eval`, `repair`, `review`, `deviation`. Files are never overwritten between rounds: `-r1`
@@ -104,7 +104,8 @@ thing happens, not when the session ends:
   setup that outlasts the timeout, a command the installed Orca rejects, the `gh` account a push needs.
 - `open` — a question or an escalation sent to the owner and not answered. The answer, when it comes, moves
   the line into `owner`.
-- `handoff` — set only by a rotation, `null` otherwise. `terminal` is the handle the successor closes;
+- `handoff` — set only by a rotation, `null` otherwise. `terminal` is the handle the successor closes, or
+  `null` when the rotating coordinator ran as an Orca chat: then there is nothing to close;
   `green_at` saves it one gate run; `next` is the action it starts with. The successor clears `handoff` and
   adds one to `rotations` as soon as it has taken the run, so a later `--resume` closes nothing.
 
@@ -150,8 +151,10 @@ are elsewhere, so rebuild rather than restart:
 1. `orca orchestration run-list --json` — the run whose objective is the spec title (rows are `id` and
    `objective`; a row with `legacy: true` is read-only history and cannot be bound). Bind it with `run-use`,
    then `task-list --json` gives the task id, status and title (`<nn> <title>`) of every ticket that has
-   started (a ticket with no task never started: it gets one with its brief), and
-   `worker-list --run <run id> --json` every dispatch that still owns a terminal.
+   a task, and `worker-list --run <run id> --json` every dispatch. A task is not a start: Initialisation
+   creates the first batch's tasks before any `worker-start`. A ticket has started only when `worker-list`
+   shows a dispatch of its task; one with a task and no dispatch is queued and keeps that task (its
+   `task_id`, never a second `task-create`); only a ticket with no task gets one, with its brief.
 2. `orca worktree list --json` — children of the feature worktree: worktree ids, branches, linked PRs.
 3. `gh pr list --base <feature branch> --state all --json number,headRefName,state,mergeCommit` — which
    tickets are merged (their rebased commits are on the feature branch), which are open with commits.

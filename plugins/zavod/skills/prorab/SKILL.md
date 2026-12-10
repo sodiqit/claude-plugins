@@ -244,7 +244,9 @@ transition table, rework rounds, deviations, the final gate, delivery). The diff
   conventional line and its body to the one Delivery describes (`gh pr edit <n> --title … --body-file …`)
   instead of `gh pr create`.
 
-**A batch** is the longest prefix of the ready queue — tickets whose `depends_on` are all merged — in which
+**A batch** is the longest prefix of the ready queue — tickets whose own work has not begun (status
+`failing`, no `dispatch_id`, no `merge_sha`; a task created with its brief does not count as begun) and whose
+`depends_on` are all merged — in which
 every member's `touches` are disjoint from every other member's, capped by `--parallel`. File-disjoint does
 not mean independent: the integration gate after the batch exists for the contradictions that pass through a
 shared type or config.
@@ -425,11 +427,15 @@ without a rotation.
    ```
 
    The script types into your terminal, so it needs `$ORCA_TERMINAL_HANDLE`. When that is empty (you run as
-   an Orca chat), the watchdog is one background shell task instead: `sleep <minutes × 60>; echo WATCHDOG`,
-   started with a timeout above the sleep (a background task dies at its timeout, and the default can be
-   shorter than the sleep). Write its task id to `<run dir>/watchdog.task`; its exit wakes you as the
-   `WATCHDOG` line would. To arm it again or to disarm it, first stop the task that file names, then delete
-   the file.
+   an Orca chat) and you are Claude Code (`$CLAUDECODE` is `1`), the watchdog is one background Bash task
+   instead: `sleep <minutes × 60>; echo WATCHDOG`, started with a timeout above the sleep (a background task
+   dies at its timeout, and the default can be shorter than the sleep). Write its task id to
+   `<run dir>/watchdog.task`; its exit starts your next turn as the `WATCHDOG` line would. To arm it again
+   or to disarm it, first stop the task that file names, then delete the file. Any other coordinator with
+   no terminal has no reserve wake: a process exit is not proven to start its turn, and `orca automations`
+   schedules a one-off run only for a bot (`--once --by … --bot`), not a wake of this chat. Write one line
+   to `lessons` (`no reserve wake: <agent> chat`), say so in the status line of every wait, and skip arming
+   and disarming: a worker going in circles is found only when mail or the owner wakes you.
 
    **Mail has one reader.** `orca orchestration check` hands the batch to whoever runs it and marks it
    handled in the same moment: there is no ack and no second delivery. So mail is read by you, in your
@@ -951,7 +957,7 @@ orca terminal create --worktree active --title "coordinator" --command '<brain l
 
 The successor binds the run to itself with `run-use` — from then on the run's mail wakes it and not you —
 and closes your terminal once it has taken the run (Start of every coordinator session), so the chats do
-not pile up. Do not close your own terminal: a successor that failed to start would leave the run
+not pile up; an Orca chat coordinator wrote `null` and leaves no terminal to close. Do not close your own terminal: a successor that failed to start would leave the run
 with no coordinator at all.
 
 Workers live by the same limit: one that has built a whole ticket is at the zone, so a round on top of it

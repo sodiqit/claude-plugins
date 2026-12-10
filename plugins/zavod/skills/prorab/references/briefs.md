@@ -429,10 +429,11 @@ REPORT: <report path>, STATUS: DONE | NO-COMMIT, === END ===. Then worker_done w
 
 ## Review workers — spec, standards, architecture
 
-A review is three Orca workers, started at once over the same range, one per axis. The coordinator
-writes three briefs from the template below; they differ only in the ASSIGNMENT line. Each worker invokes
+A review is one Orca worker per axis, started at once over the same range. The coordinator writes one
+brief per axis from the template below; they differ only in the ASSIGNMENT line. Each worker invokes
 one skill and reports alone, so no axis masks another. The **final** review: range `origin/<base>..HEAD`,
-the originating document is the spec. A **batch** review (light mode): range `<batch feature_tip>..HEAD`,
+all three axes, the originating document is the spec. Its second pass, after a repair, is sized to the
+repair — its range and its axes, possibly none, are chosen as `SKILL.md` (The final gate, step 2) says. A **batch** review (light mode): range `<batch feature_tip>..HEAD`,
 the originating document is the batch's tickets, and the scope line below is included.
 
 | Axis | ASSIGNMENT line | Report |
@@ -487,7 +488,7 @@ REPORT: <report path>, the complete result of the skill, first line STATUS: BLOC
 CLEAN. worker_done --outcome succeeded --report-path <report path>.
 ```
 
-The review is BLOCKERS when any of the three reports is BLOCKERS. Minor findings go into the final report,
+The review is BLOCKERS when any of its reports is BLOCKERS. Minor findings go into the final report,
 never into a repair.
 
 ## Summary worker — the top of the feature PR
