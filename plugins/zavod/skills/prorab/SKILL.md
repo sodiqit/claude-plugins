@@ -258,7 +258,7 @@ shared type or config.
 **A free slot is filled.** When a member merges while others are still live, the next ready ticket that
 depends on no member of this batch and whose `touches` are disjoint from every live member's joins the
 batch. It starts from the new feature tip — that tip, written into its `notes`, is the `<feature tip>` of
-its briefs — and the batch's `tickets` grow. A dependant of a member waits for the integration gate, as
+its briefs, written with its task when it joins — and the batch's `tickets` grow. A dependant of a member waits for the integration gate, as
 before.
 
 ## Run directory and state
@@ -355,10 +355,10 @@ one line in `lessons`, and the run goes on.
    batch is assembled again from the ready queue when its turn comes, and a blocked ticket reshapes the
    rest — but it is what the owner sees: post it in your first message, one line per batch
    (`batch 1: 01, 02, 03`), and in light mode say that a review follows each of them.
-4. Create one Orca task per ticket, dependencies as real ordering only:
+4. Create a ticket's Orca task when its brief is written — the first batch's now, the others' when their
+   turn comes: a brief carries the feature branch tip and the handoff, which do not exist yet, and
+   `task-create` fixes the spec for good (no command updates it). Dependencies as real ordering only:
    `orca orchestration task-create --spec-file <brief path> --task-title "<nn> <title>" --deps '["<task id>", …]' --json`
-   — the first tasks' briefs are written now, later ones when their turn comes (a brief carries the feature
-   branch tip and the handoff, which do not exist yet).
 5. Parent card: `orca worktree set --worktree active --display-name "<spec title>" --comment "0/<N> merged · run dir <path>" --workspace-status in-progress --json`.
    A spec that is a GitHub issue also moves on its board (The board, above).
 
@@ -371,7 +371,8 @@ checked: a rotation there strands every worker. Each instruction the owner gives
 `owner` of `state.json` when it is given, and each fact that cost a retry into `lessons`: a session can end
 without a rotation.
 
-1. **Assemble the batch** and record `feature_tip` (the branch SHA every member branches from).
+1. **Assemble the batch** and record `feature_tip` (the branch SHA every member branches from). Write each
+   member's brief and create its task (Initialisation, step 4), unless that was done at initialisation.
 2. **Start the members one by one, in ticket order** — one `worker-start` per member, chunk worktree and
    executor in one call. Never start them in parallel: start the next member only after the previous call
    has returned its receipt, and pause about 3 s between them (`sleep 3` in the same command). Children
@@ -498,8 +499,9 @@ without a rotation.
      members; when it holds the ticket up, `orca orchestration deny --dispatch <id> --prompt <the approval id of the escalation>
      --reason "<what to do instead>" --json`, and the worker carries on without it.
 
-   Then `orca orchestration task-list --ready --brief --json` when a dependency may have opened, the
-   next action of this loop, and — while a dispatch is live — the watchdog again and the end of the turn.
+   Then, when a dependency may have opened, the ready queue (A batch, above) from `state.json`: not
+   `task-list --ready`, which knows only the tasks already created. Then the next action of this loop, and
+   — while a dispatch is live — the watchdog again and the end of the turn.
 
    **On `WATCHDOG`, run these checks in order.**
    1. `orca orchestration check --json` — mail whose wake was lost; handle it as above.

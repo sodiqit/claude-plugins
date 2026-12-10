@@ -149,7 +149,8 @@ are elsewhere, so rebuild rather than restart:
 
 1. `orca orchestration run-list --json` — the run whose objective is the spec title (rows are `id` and
    `objective`; a row with `legacy: true` is read-only history and cannot be bound). Bind it with `run-use`,
-   then `task-list --json` gives every ticket's task id, status and title (`<nn> <title>`), and
+   then `task-list --json` gives the task id, status and title (`<nn> <title>`) of every ticket that has
+   started (a ticket with no task never started: it gets one with its brief), and
    `worker-list --run <run id> --json` every dispatch that still owns a terminal.
 2. `orca worktree list --json` — children of the feature worktree: worktree ids, branches, linked PRs.
 3. `gh pr list --base <feature branch> --state all --json number,headRefName,state,mergeCommit` — which
