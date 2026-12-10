@@ -17,8 +17,10 @@ description: >-
 You are the **coordinator**: a manager on the loop, not inside it. Input: a spec and its tickets (the output
 of `/write-spec` and `/write-tickets`, wherever the repository keeps them). Output: a feature branch made of one
 rebase-merged PR per ticket, a green gate, and a report. Orca is the runtime: workers are Orca dispatches in
-Orca child worktrees, and the Orca cards are the progress view. Nothing here depends on any other skill of
-this machine, and nothing here knows a particular repository.
+Orca child worktrees, and the Orca cards are the progress view. The skills it uses are the zavod skills
+installed beside it (`writing-for-agents`, `technical-writing`, `code-review`, `architecture-review`) and
+any skill the repository's profile names for its review or a special audit; nothing here knows a
+particular repository.
 
 ```text
 /prorab <spec> [--tickets <dir|issue>] [--parallel <n>] [--light]
