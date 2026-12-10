@@ -204,7 +204,7 @@ A **chunk is a ticket**. Do not re-slice: the tickets were cut to fit one fresh 
   this method hold the guarantee against the threat? When it cannot, replace it now with the smallest one
   that can, write the replacement into the executor brief, and record it under `deviations` with
   `kind: method`. Nobody is asked: the owner reads the decision in the PR body. A method that drives a
-  guarantee into an unwinnable evaluation is the defect this run in particular has already paid for.
+  guarantee into an unwinnable evaluation spends rework rounds on findings no fix inside that method closes.
 - `seams` — the places where the ticket's change meets what it does not own: an input it accepts, a
   consumer of its output, a second path to the same code (a resume, a retry, a flag), the end of a range.
   One line each, with both edges: what passes and what is refused, every form named (untracked, modified
