@@ -379,9 +379,9 @@ without a rotation.
      --setup run --agent claude --model <sonnet|opus> --effort medium --timeout-ms 1800000 --json
    ```
 
-   Effort is `medium` for both models: `sonnet` at `medium`, `opus` at `medium`. Every role in this skill
-   defaults to `medium` except the evaluator, which keeps `high` at `mandatory` depth (owner's choice,
-   2026-11-29: `high` burns tokens); elsewhere `high` only when a flag names it. Orca takes no `--model` or `--effort` with `--terminal`, so a rework
+   Effort is `medium` for both models, as for every role in this skill except the evaluator at `mandatory`
+   depth, which runs at `high`; elsewhere `high` only when a flag names it (owner's choice: `high` burns
+   tokens). Orca takes no `--model` or `--effort` with `--terminal`, so a rework
    round in the same terminal keeps the first launch's effort: r1 decides it for every round. A fresh worker
    for a later round gets the same pair again.
 
