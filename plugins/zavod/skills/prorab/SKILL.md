@@ -368,7 +368,9 @@ checked: a rotation there strands every worker. Each instruction the owner gives
 without a rotation.
 
 1. **Assemble the batch** and record `feature_tip` (the branch SHA every member branches from). Write each
-   member's brief and create its task (Initialisation, step 4), unless that was done at initialisation.
+   member's brief and create its task (Initialisation, step 4) — only for a member with no `task_id`. A
+   member whose task exists (created at Initialisation, or by an earlier assembly whose launch failed)
+   starts on that `task_id`: one ticket never gets a second task.
 2. **Start the members one by one, in ticket order** — one `worker-start` per member, chunk worktree and
    executor in one call. Never start them in parallel: start the next member only after the previous call
    has returned its receipt, and pause about 3 s between them (`sleep 3` in the same command). Children
@@ -449,6 +451,7 @@ without a rotation.
    minutes after each check of it. On every wake, after the mail, each evaluator whose `next_check` has
    come gets WATCHDOG steps 2 to 4 for itself alone. Then arm for the earliest `next_check`, in whole minutes rounded up, or
    45 when no Codex evaluator is live. Arming replaces the timer armed before, so there is one at a time.
+   A coordinator with no reserve wake (above) skips this arming and every disarm below.
    Disarm it when no dispatch is live — `"${CLAUDE_SKILL_DIR}/scripts/watchdog.sh" <run dir> off`, or stop
    the task of `watchdog.task` and delete the file: before a gate you run yourself, at the end of a batch,
    before a rotation.
@@ -784,8 +787,8 @@ Record each finished step in `final` of `state.json`.
    that the owner orders per ticket on top of the evaluator runs on the ticket's first round only: a later
    round is the evaluator's re-probe.
 
-   Every review worker — final and per batch, all three axes — is started the same way, with the agent
-   value of `reviewer`, once per axis:
+   Every review worker — final and per batch, for each axis its pass runs — is started the same way, with
+   the agent value of `reviewer`, one worker per axis:
 
    ```text
    orca orchestration worker-start --spec-file <review brief path of the axis> \

@@ -151,10 +151,11 @@ are elsewhere, so rebuild rather than restart:
 1. `orca orchestration run-list --json` — the run whose objective is the spec title (rows are `id` and
    `objective`; a row with `legacy: true` is read-only history and cannot be bound). Bind it with `run-use`,
    then `task-list --json` gives the task id, status and title (`<nn> <title>`) of every ticket that has
-   a task, and `worker-list --run <run id> --json` every dispatch. A task is not a start: Initialisation
-   creates the first batch's tasks before any `worker-start`. A ticket has started only when `worker-list`
-   shows a dispatch of its task; one with a task and no dispatch is queued and keeps that task (its
-   `task_id`, never a second `task-create`); only a ticket with no task gets one, with its brief.
+   a task, and `worker-list --run <run id> --json` every dispatch. `worker-list` is paged (at most 100 rows,
+   newest first): repeat it with `--cursor <nextCursor>` until a page has no `nextCursor`, and decide
+   nothing before the last page. A task is not a start: Initialisation creates the first batch's tasks
+   before any `worker-start`. A ticket has started only when some page shows a dispatch of its task; one
+   with a task and no dispatch is queued and keeps its `task_id` (SKILL.md, The chunk loop, step 1).
 2. `orca worktree list --json` — children of the feature worktree: worktree ids, branches, linked PRs.
 3. `gh pr list --base <feature branch> --state all --json number,headRefName,state,mergeCommit` — which
    tickets are merged (their rebased commits are on the feature branch), which are open with commits.

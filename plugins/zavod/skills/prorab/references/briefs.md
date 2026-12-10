@@ -432,8 +432,9 @@ REPORT: <report path>, STATUS: DONE | NO-COMMIT, === END ===. Then worker_done w
 A review is one Orca worker per axis, started at once over the same range. The coordinator writes one
 brief per axis from the template below; they differ only in the ASSIGNMENT line. Each worker invokes
 one skill and reports alone, so no axis masks another. The **final** review: range `origin/<base>..HEAD`,
-all three axes, the originating document is the spec. Its second pass, after a repair, is sized to the
-repair — its range and its axes, possibly none, are chosen as `SKILL.md` (The final gate, step 2) says. A **batch** review (light mode): range `<batch feature_tip>..HEAD`,
+all three axes, the originating document is the spec. Only full mode has a second pass, after a repair:
+it is sized to the repair — its range and its axes, possibly none, are chosen as `SKILL.md` (The final
+gate, step 2) says. Light mode starts no review after a repair. A **batch** review (light mode): range `<batch feature_tip>..HEAD`,
 the originating document is the batch's tickets, and the scope line below is included.
 
 | Axis | ASSIGNMENT line | Report |
