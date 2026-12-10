@@ -112,8 +112,8 @@ REPORT — the file is the report; your message is three lines at most.
           DOOR: two-way | one-way — you can walk back through a two-way door, not through a one-way
                 one. A destructive action or a hard-to-reverse decision is one-way: name what a revert
                 of this PR does not undo, with file:line.
-          BLAST RADIUS: the potential impact of the change, all possibilities considered — one word,
-                then what may break and for whom.
+          BLAST RADIUS: the impact of the change — one word, then what may plausibly break and for
+                whom, each with the caller or consumer that reaches it.
   last line: === END ===
   The path is outside the repository, so Write works there. Write the file before `worker_done`; a report
   that exists only in your message does not count.
