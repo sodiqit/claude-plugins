@@ -12,6 +12,7 @@ reports/            <ticket id>-<role>-r<round>.md, batch-<id>-review-r1-<axis>.
 tickets/            synthesized tickets only (spec items no ticket covered); the real tickets stay where they are
 STOP                its existence stops the run between batches; the content is not read
 watchdog.pid        the armed reserve timer of `scripts/watchdog.sh`; absent when none is armed
+watchdog.task       the task id of the background `sleep` that is the reserve timer of a coordinator running as an Orca chat; absent when none is armed
 ```
 
 Roles: `exec`, `eval`, `repair`, `review`, `deviation`. Files are never overwritten between rounds: `-r1`
@@ -40,7 +41,7 @@ Dispatch reports it and it passes the report check.
   "lessons": ["<what failed once in this run, and what works instead>"],
   "open": ["<a message to the owner that has no answer yet>"],
   "rotations": 0,
-  "handoff": { "at": "<ISO 8601>", "compactions": 2, "terminal": "<the rotating coordinator's own terminal handle>",
+  "handoff": { "at": "<ISO 8601>", "compactions": 2, "terminal": "<the rotating coordinator's own terminal handle | null for an Orca chat>",
                "green_at": "<HEAD the gate was green on>", "next": "<the one action the successor starts with>" },
   "batches": [
     { "id": 1, "feature_tip": "<sha>", "tickets": ["01"],

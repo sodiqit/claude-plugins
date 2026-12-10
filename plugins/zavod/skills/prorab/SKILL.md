@@ -330,7 +330,8 @@ one line in `lessons`, and the run goes on.
 4. `handoff` is set — you are the successor of a rotated coordinator (The coordinator's context, below), and
    `state.json` is all you have from it. Close its terminal, so that one coordinator chat is open at a time:
    `orca terminal close --terminal <handoff.terminal> --json` — not when the handle is your own
-   `$ORCA_TERMINAL_HANDLE`; a handle Orca no longer knows is already closed. Keep `next` and `green_at` for
+   `$ORCA_TERMINAL_HANDLE`, and not when it is `null` (that coordinator was an Orca chat, with no terminal
+   to close); a handle Orca no longer knows is already closed. Keep `next` and `green_at` for
    this session, then add one to `rotations` and set `handoff` to `null`. Read `owner`, `lessons` and
    `open` before the first action: they bind you as they bound the session before you.
 5. Debris: `orca worktree list --json` children of the feature worktree against `state.json`. A chunk whose
@@ -428,20 +429,28 @@ without a rotation.
    "${CLAUDE_SKILL_DIR}/scripts/watchdog.sh" <run dir> <minutes>
    ```
 
+   The script types into your terminal, so it needs `$ORCA_TERMINAL_HANDLE`. When that is empty (you run as
+   an Orca chat), the watchdog is one background shell task instead: `sleep <minutes × 60>; echo WATCHDOG`,
+   started with a timeout above the sleep (a background task dies at its timeout, and the default can be
+   shorter than the sleep). Write its task id to `<run dir>/watchdog.task`; its exit wakes you as the
+   `WATCHDOG` line would. To arm it again or to disarm it, first stop the task that file names, then delete
+   the file.
+
    **Mail has one reader.** `orca orchestration check` hands the batch to whoever runs it and marks it
    handled in the same moment: there is no ack and no second delivery. So mail is read by you, in your
    turn, once per wake. Waiting is the end of the turn: no `check --wait`, no polling loop, no `check` in
    a background shell or a script — mail taken there is mail you never see.
 
    **The watchdog is the reserve wake**, for the one case Orca reports nothing: a worker that is alive
-   and going in circles. It is one detached timer that types a `WATCHDOG` line into your terminal after
-   `<minutes>` and reads no mail. A Codex evaluator also needs a check every 10 minutes, because a filter
+   and going in circles. It is one timer — the script or the background task — that wakes you with
+   `WATCHDOG` after `<minutes>` and reads no mail. A Codex evaluator also needs a check every 10 minutes, because a filter
    stop can leave it idle with no escalation: its `eval.next_check` is 10 minutes after its start and 10
    minutes after each check of it. On every wake, after the mail, each evaluator whose `next_check` has
    come gets WATCHDOG steps 2 to 4 for itself alone. Then arm for the earliest `next_check`, in whole minutes rounded up, or
    45 when no Codex evaluator is live. Arming replaces the timer armed before, so there is one at a time.
-   `"${CLAUDE_SKILL_DIR}/scripts/watchdog.sh" <run dir> off` when no dispatch is live: before a gate you run yourself, at the
-   end of a batch, before a rotation.
+   Disarm it when no dispatch is live — `"${CLAUDE_SKILL_DIR}/scripts/watchdog.sh" <run dir> off`, or stop
+   the task of `watchdog.task` and delete the file: before a gate you run yourself, at the end of a batch,
+   before a rotation.
 
    **On a wake.** A message arrives whole in your chat, or the wake names a `check` command — then run
    it: `orca orchestration check --json`. Handle the whole batch before the turn ends, one message at a
@@ -923,7 +932,7 @@ found), rotate at a rotation point when the session has grown heavy.
 
 **A rotation point** is a place where nothing of the run is in motion: a batch is closed and the next one is
 not started, or a step of the final gate is finished and the next one is not started. No dispatch is live,
-no worker is kept open, and the watchdog is off. The feature worktree is clean, and the gate was green on its `HEAD`. Every result
+no worker is kept open, and the watchdog is off (neither `watchdog.pid` nor `watchdog.task` in the run dir). The feature worktree is clean, and the gate was green on its `HEAD`. Every result
 so far is in `state.json`. Never rotate while a worker develops, repairs, evaluates or reviews, and never
 between a verdict and its transition: the result would come back to a session that is gone.
 
@@ -934,7 +943,7 @@ does not have. So:
 
 1. Bring `state.json` up to date by `references/state.md`: `phase`, `final`, every ticket and batch, and
    the three lists that otherwise live only in your chat — `owner`, `lessons` and `open`.
-2. Write `handoff`: the time, the compaction count, your own terminal (`$ORCA_TERMINAL_HANDLE`), the `HEAD`
+2. Write `handoff`: the time, the compaction count, your own terminal (`$ORCA_TERMINAL_HANDLE`, or `null` when you run as an Orca chat), the `HEAD`
    the gate was green on, and `next` — the one action the successor starts with, named so that it needs no
    question: "assemble batch 3 (tickets 05, 06)", "final gate step 2: start the review".
 3. Start the successor with the `brain` of `state.json` ([Brain launch](#brain-launch)) and end the turn
