@@ -1,15 +1,7 @@
 ---
 name: prorab
 disable-model-invocation: true
-description: >-
-  Implement a spec with its tickets as an Orca-supervised run: a feature worktree holds the coordinator,
-  every ticket becomes a child worktree with its own supervised worker and its own PR into the feature
-  branch, and each PR is merged only after an objective gate and an independent evaluator (with `--light`:
-  the gate alone, one code review per batch of tickets and one of the whole feature). A spec that is itself one ticket runs in the feature
-  worktree alone and opens one PR into the base branch. `/prorab <spec> [--tickets <dir|issue>]
-  [--parallel <n>] [--light] [--evaluator <agent>[:<model>][:<effort>]]
-  [--reviewer <agent>[:<model>][:<effort>]] [--rejected-findings <path>]
-  [--brain <agent>[:<model>][:<effort>]] [--resume]`.
+description: Implement a spec and its tickets as an Orca-supervised run, one child worktree and one gated PR per ticket. `/prorab <spec> [flags]`.
 ---
 
 # prorab — implement a spec as Orca child worktrees and PRs
@@ -17,8 +9,10 @@ description: >-
 You are the **coordinator**: a manager on the loop, not inside it. Input: a spec and its tickets (the output
 of `/write-spec` and `/write-tickets`, wherever the repository keeps them). Output: a feature branch made of one
 rebase-merged PR per ticket, a green gate, and a report. Orca is the runtime: workers are Orca dispatches in
-Orca child worktrees, and the Orca cards are the progress view. Nothing here depends on any other skill of
-this machine, and nothing here knows a particular repository.
+Orca child worktrees, and the Orca cards are the progress view. The skills it uses are the zavod skills
+installed beside it (`writing-for-agents`, `technical-writing`, `code-review`, `architecture-review`) and
+any skill the repository's profile names for its review or a special audit; nothing here knows a
+particular repository.
 
 ```text
 /prorab <spec> [--tickets <dir|issue>] [--parallel <n>] [--light]
@@ -202,7 +196,7 @@ A **chunk is a ticket**. Do not re-slice: the tickets were cut to fit one fresh 
   this method hold the guarantee against the threat? When it cannot, replace it now with the smallest one
   that can, write the replacement into the executor brief, and record it under `deviations` with
   `kind: method`. Nobody is asked: the owner reads the decision in the PR body. A method that drives a
-  guarantee into an unwinnable evaluation is the defect this run in particular has already paid for.
+  guarantee into an unwinnable evaluation spends rework rounds on findings no fix inside that method closes.
 - `seams` — the places where the ticket's change meets what it does not own: an input it accepts, a
   consumer of its output, a second path to the same code (a resume, a retry, a flag), the end of a range.
   One line each, with both edges: what passes and what is refused, every form named (untracked, modified
@@ -258,7 +252,7 @@ shared type or config.
 **A free slot is filled.** When a member merges while others are still live, the next ready ticket that
 depends on no member of this batch and whose `touches` are disjoint from every live member's joins the
 batch. It starts from the new feature tip — that tip, written into its `notes`, is the `<feature tip>` of
-its briefs — and the batch's `tickets` grow. A dependant of a member waits for the integration gate, as
+its briefs, written with its task when it joins — and the batch's `tickets` grow. A dependant of a member waits for the integration gate, as
 before.
 
 ## Run directory and state
@@ -330,7 +324,8 @@ one line in `lessons`, and the run goes on.
 4. `handoff` is set — you are the successor of a rotated coordinator (The coordinator's context, below), and
    `state.json` is all you have from it. Close its terminal, so that one coordinator chat is open at a time:
    `orca terminal close --terminal <handoff.terminal> --json` — not when the handle is your own
-   `$ORCA_TERMINAL_HANDLE`; a handle Orca no longer knows is already closed. Keep `next` and `green_at` for
+   `$ORCA_TERMINAL_HANDLE`, and not when it is `null` (that coordinator was an Orca chat, with no terminal
+   to close); a handle Orca no longer knows is already closed. Keep `next` and `green_at` for
    this session, then add one to `rotations` and set `handoff` to `null`. Read `owner`, `lessons` and
    `open` before the first action: they bind you as they bound the session before you.
 5. Debris: `orca worktree list --json` children of the feature worktree against `state.json`. A chunk whose
@@ -354,10 +349,10 @@ one line in `lessons`, and the run goes on.
    batch is assembled again from the ready queue when its turn comes, and a blocked ticket reshapes the
    rest — but it is what the owner sees: post it in your first message, one line per batch
    (`batch 1: 01, 02, 03`), and in light mode say that a review follows each of them.
-4. Create one Orca task per ticket, dependencies as real ordering only:
+4. Create a ticket's Orca task when its brief is written — the first batch's now, the others' when their
+   turn comes: a brief carries the feature branch tip and the handoff, which do not exist yet, and
+   `task-create` fixes the spec for good (no command updates it). Dependencies as real ordering only:
    `orca orchestration task-create --spec-file <brief path> --task-title "<nn> <title>" --deps '["<task id>", …]' --json`
-   — the first tasks' briefs are written now, later ones when their turn comes (a brief carries the feature
-   branch tip and the handoff, which do not exist yet).
 5. Parent card: `orca worktree set --worktree active --display-name "<spec title>" --comment "0/<N> merged · run dir <path>" --workspace-status in-progress --json`.
    A spec that is a GitHub issue also moves on its board (The board, above).
 
@@ -370,7 +365,8 @@ checked: a rotation there strands every worker. Each instruction the owner gives
 `owner` of `state.json` when it is given, and each fact that cost a retry into `lessons`: a session can end
 without a rotation.
 
-1. **Assemble the batch** and record `feature_tip` (the branch SHA every member branches from).
+1. **Assemble the batch** and record `feature_tip` (the branch SHA every member branches from). Write each
+   member's brief and create its task (Initialisation, step 4), unless that was done at initialisation.
 2. **Start the members one by one, in ticket order** — one `worker-start` per member, chunk worktree and
    executor in one call. Never start them in parallel: start the next member only after the previous call
    has returned its receipt, and pause about 3 s between them (`sleep 3` in the same command). Children
@@ -383,9 +379,9 @@ without a rotation.
      --setup run --agent claude --model <sonnet|opus> --effort medium --timeout-ms 1800000 --json
    ```
 
-   Effort is `medium` for both models: `sonnet` at `medium`, `opus` at `medium`. Every role in this skill
-   defaults to `medium` except the evaluator, which keeps `high` at `mandatory` depth (owner's choice,
-   2026-11-29: `high` burns tokens); elsewhere `high` only when a flag names it. Orca takes no `--model` or `--effort` with `--terminal`, so a rework
+   Effort is `medium` for both models, as for every role in this skill except the evaluator at `mandatory`
+   depth, which runs at `high`; elsewhere `high` only when a flag names it (owner's choice: `high` burns
+   tokens). Orca takes no `--model` or `--effort` with `--terminal`, so a rework
    round in the same terminal keeps the first launch's effort: r1 decides it for every round. A fresh worker
    for a later round gets the same pair again.
 
@@ -428,20 +424,28 @@ without a rotation.
    "${CLAUDE_SKILL_DIR}/scripts/watchdog.sh" <run dir> <minutes>
    ```
 
+   The script types into your terminal, so it needs `$ORCA_TERMINAL_HANDLE`. When that is empty (you run as
+   an Orca chat), the watchdog is one background shell task instead: `sleep <minutes × 60>; echo WATCHDOG`,
+   started with a timeout above the sleep (a background task dies at its timeout, and the default can be
+   shorter than the sleep). Write its task id to `<run dir>/watchdog.task`; its exit wakes you as the
+   `WATCHDOG` line would. To arm it again or to disarm it, first stop the task that file names, then delete
+   the file.
+
    **Mail has one reader.** `orca orchestration check` hands the batch to whoever runs it and marks it
    handled in the same moment: there is no ack and no second delivery. So mail is read by you, in your
    turn, once per wake. Waiting is the end of the turn: no `check --wait`, no polling loop, no `check` in
    a background shell or a script — mail taken there is mail you never see.
 
    **The watchdog is the reserve wake**, for the one case Orca reports nothing: a worker that is alive
-   and going in circles. It is one detached timer that types a `WATCHDOG` line into your terminal after
-   `<minutes>` and reads no mail. A Codex evaluator also needs a check every 10 minutes, because a filter
+   and going in circles. It is one timer — the script or the background task — that wakes you with
+   `WATCHDOG` after `<minutes>` and reads no mail. A Codex evaluator also needs a check every 10 minutes, because a filter
    stop can leave it idle with no escalation: its `eval.next_check` is 10 minutes after its start and 10
    minutes after each check of it. On every wake, after the mail, each evaluator whose `next_check` has
    come gets WATCHDOG steps 2 to 4 for itself alone. Then arm for the earliest `next_check`, in whole minutes rounded up, or
    45 when no Codex evaluator is live. Arming replaces the timer armed before, so there is one at a time.
-   `"${CLAUDE_SKILL_DIR}/scripts/watchdog.sh" <run dir> off` when no dispatch is live: before a gate you run yourself, at the
-   end of a batch, before a rotation.
+   Disarm it when no dispatch is live — `"${CLAUDE_SKILL_DIR}/scripts/watchdog.sh" <run dir> off`, or stop
+   the task of `watchdog.task` and delete the file: before a gate you run yourself, at the end of a batch,
+   before a rotation.
 
    **On a wake.** A message arrives whole in your chat, or the wake names a `check` command — then run
    it: `orca orchestration check --json`. Handle the whole batch before the turn ends, one message at a
@@ -489,8 +493,9 @@ without a rotation.
      members; when it holds the ticket up, `orca orchestration deny --dispatch <id> --prompt <the approval id of the escalation>
      --reason "<what to do instead>" --json`, and the worker carries on without it.
 
-   Then `orca orchestration task-list --ready --brief --json` when a dependency may have opened, the
-   next action of this loop, and — while a dispatch is live — the watchdog again and the end of the turn.
+   Then, when a dependency may have opened, the ready queue (A batch, above) from `state.json`: not
+   `task-list --ready`, which knows only the tasks already created. Then the next action of this loop, and
+   — while a dispatch is live — the watchdog again and the end of the turn.
 
    **On `WATCHDOG`, run these checks in order.**
    1. `orca orchestration check --json` — mail whose wake was lost; handle it as above.
@@ -759,8 +764,16 @@ Record each finished step in `final` of `state.json`.
    paths of the range, and every `untested` line of `state.json`. Reports go to
    `reports/final-review-r1-<axis>.md`; the review is BLOCKERS when any of the three is, and a report is
    BLOCKERS only with a blocker or major finding: minor findings alone go into the final report. A confirmed
-   blocker gets one repair worker and one more review pass of all three axes; a blocker on the second pass
-   ends the run as blocked.
+   blocker gets one repair worker and one more review pass, sized to the repair: its range is the repair's
+   commits, and it runs only the axes that can find a defect in what the repair changed. Read
+   `git diff --stat` of the repair to choose:
+   - code of a domain — the axes whose findings the repair closed, plus architecture when an import or a
+     module moved;
+   - docs, a skill or a script, with no application code — standards alone;
+   - a change that the gate proves completely (an unused export, a format fix) — no review.
+   Name the chosen axes and the reason in one line of the report to the owner. Three full reviews of a small
+   repair cost runs and find nothing (the owner stopped such a pass). A blocker on the second pass ends the
+   run as blocked.
    In light mode the review runs once and the repair is not reviewed again (Light mode, below). A review
    that the owner orders per ticket on top of the evaluator runs on the ticket's first round only: a later
    round is the evaluator's re-probe.
@@ -915,7 +928,7 @@ found), rotate at a rotation point when the session has grown heavy.
 
 **A rotation point** is a place where nothing of the run is in motion: a batch is closed and the next one is
 not started, or a step of the final gate is finished and the next one is not started. No dispatch is live,
-no worker is kept open, and the watchdog is off. The feature worktree is clean, and the gate was green on its `HEAD`. Every result
+no worker is kept open, and the watchdog is off (neither `watchdog.pid` nor `watchdog.task` in the run dir). The feature worktree is clean, and the gate was green on its `HEAD`. Every result
 so far is in `state.json`. Never rotate while a worker develops, repairs, evaluates or reviews, and never
 between a verdict and its transition: the result would come back to a session that is gone.
 
@@ -926,7 +939,7 @@ does not have. So:
 
 1. Bring `state.json` up to date by `references/state.md`: `phase`, `final`, every ticket and batch, and
    the three lists that otherwise live only in your chat — `owner`, `lessons` and `open`.
-2. Write `handoff`: the time, the compaction count, your own terminal (`$ORCA_TERMINAL_HANDLE`), the `HEAD`
+2. Write `handoff`: the time, the compaction count, your own terminal (`$ORCA_TERMINAL_HANDLE`, or `null` when you run as an Orca chat), the `HEAD`
    the gate was green on, and `next` — the one action the successor starts with, named so that it needs no
    question: "assemble batch 3 (tickets 05, 06)", "final gate step 2: start the review".
 3. Start the successor with the `brain` of `state.json` ([Brain launch](#brain-launch)) and end the turn

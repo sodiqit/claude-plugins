@@ -112,8 +112,8 @@ REPORT — the file is the report; your message is three lines at most.
           DOOR: two-way | one-way — you can walk back through a two-way door, not through a one-way
                 one. A destructive action or a hard-to-reverse decision is one-way: name what a revert
                 of this PR does not undo, with file:line.
-          BLAST RADIUS: the potential impact of the change, all possibilities considered — one word,
-                then what may break and for whom.
+          BLAST RADIUS: the impact of the change — one word, then what may plausibly break and for
+                whom, each with the caller or consumer that reaches it.
   last line: === END ===
   The path is outside the repository, so Write works there. Write the file before `worker_done`; a report
   that exists only in your message does not count.
@@ -134,7 +134,17 @@ ALREADY DONE (do not write it again):
 WHAT TO FIX (verbatim from the evaluator's verdict and the gate output):
   - <finding 1>
   - <finding 2>
-  Each finding is answered FIX or DISPUTE, as the rework block says; one marked REJECTED is fixed.
+  Answer each BLOCKER with one of two:
+    FIX     — a `git commit --fixup=<the commit it fixes>` on <child branch>; rerun the finding's own
+              commands and attach the output they give now.
+    DISPUTE — only with evidence, one of:
+              NOT REPRODUCED — you ran its commands on a clean copy; your exact output;
+              ALREADY HELD   — another check goes red on it; the command and its red output;
+              OUTSIDE THREAT — a fact with its source on why the change of its MUTATION does not happen.
+              The next evaluator reruns both sides and rules. A rejected dispute is final: that finding
+              is fixed, not argued again. A dispute without evidence is a FIX you skipped.
+  A red gate is never disputed, and neither is a finding marked REJECTED: fix it. The report has one FIX
+  or DISPUTE line per finding; a round of disputes only is STATUS: DONE with no new commit.
 
 WHAT NOT TO DO:
   - do not roll back green criteria for the sake of a red one;

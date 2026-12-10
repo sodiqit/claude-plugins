@@ -12,6 +12,7 @@ reports/            <ticket id>-<role>-r<round>.md, batch-<id>-review-r1-<axis>.
 tickets/            synthesized tickets only (spec items no ticket covered); the real tickets stay where they are
 STOP                its existence stops the run between batches; the content is not read
 watchdog.pid        the armed reserve timer of `scripts/watchdog.sh`; absent when none is armed
+watchdog.task       the task id of the background `sleep` that is the reserve timer of a coordinator running as an Orca chat; absent when none is armed
 ```
 
 Roles: `exec`, `eval`, `repair`, `review`, `deviation`. Files are never overwritten between rounds: `-r1`
@@ -40,7 +41,7 @@ Dispatch reports it and it passes the report check.
   "lessons": ["<what failed once in this run, and what works instead>"],
   "open": ["<a message to the owner that has no answer yet>"],
   "rotations": 0,
-  "handoff": { "at": "<ISO 8601>", "compactions": 2, "terminal": "<the rotating coordinator's own terminal handle>",
+  "handoff": { "at": "<ISO 8601>", "compactions": 2, "terminal": "<the rotating coordinator's own terminal handle | null for an Orca chat>",
                "green_at": "<HEAD the gate was green on>", "next": "<the one action the successor starts with>" },
   "batches": [
     { "id": 1, "feature_tip": "<sha>", "tickets": ["01"],
@@ -148,7 +149,8 @@ are elsewhere, so rebuild rather than restart:
 
 1. `orca orchestration run-list --json` — the run whose objective is the spec title (rows are `id` and
    `objective`; a row with `legacy: true` is read-only history and cannot be bound). Bind it with `run-use`,
-   then `task-list --json` gives every ticket's task id, status and title (`<nn> <title>`), and
+   then `task-list --json` gives the task id, status and title (`<nn> <title>`) of every ticket that has
+   started (a ticket with no task never started: it gets one with its brief), and
    `worker-list --run <run id> --json` every dispatch that still owns a terminal.
 2. `orca worktree list --json` — children of the feature worktree: worktree ids, branches, linked PRs.
 3. `gh pr list --base <feature branch> --state all --json number,headRefName,state,mergeCommit` — which
