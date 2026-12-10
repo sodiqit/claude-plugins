@@ -28,7 +28,7 @@
       "name": "essentials",
       "source": "./plugins/essentials",
       "description": "Universal skills for everyday development workflows — planning, decision-making, and critical thinking.",
-      "version": "1.1.0"
+      "version": "2.0.0"
     },
     {
       "name": "devops",
@@ -40,7 +40,7 @@
       "name": "zavod",
       "source": "./plugins/zavod",
       "description": "Universal dev stack of skills organized by task stage: discussion, execution, retro, verification.",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "category": "engineering",
       "keywords": [
         "engineering",
