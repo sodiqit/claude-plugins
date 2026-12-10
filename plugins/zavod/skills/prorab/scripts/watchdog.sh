@@ -33,7 +33,11 @@ case "$arg" in
   '' | *[!0-9]*) echo "watchdog: minutes must be a whole number, got '$arg'" >&2; exit 2 ;;
 esac
 
-handle="${ORCA_TERMINAL_HANDLE:?watchdog: ORCA_TERMINAL_HANDLE is not set: an Orca chat coordinator arms the background sleep of the Wait step instead}"
+if [ -z "${ORCA_TERMINAL_HANDLE:-}" ]; then
+  echo "watchdog: ORCA_TERMINAL_HANDLE is not set. A Claude Code chat coordinator (CLAUDECODE=1) arms the background sleep of the Wait step instead; any other coordinator with no terminal has no reserve wake and arms nothing" >&2
+  exit 1
+fi
+handle="$ORCA_TERMINAL_HANDLE"
 orca_bin="$(command -v orca)"
 text="WATCHDOG prorab: $arg min with no wake. Run the watchdog check of the Wait step. Run dir: $run_dir"
 

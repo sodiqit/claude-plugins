@@ -244,7 +244,9 @@ transition table, rework rounds, deviations, the final gate, delivery). The diff
   conventional line and its body to the one Delivery describes (`gh pr edit <n> --title … --body-file …`)
   instead of `gh pr create`.
 
-**A batch** is the longest prefix of the ready queue — tickets whose `depends_on` are all merged — in which
+**A batch** is the longest prefix of the ready queue — tickets whose own work has not begun (status
+`failing`, no `dispatch_id`, no `merge_sha`; a task created with its brief does not count as begun) and whose
+`depends_on` are all merged — in which
 every member's `touches` are disjoint from every other member's, capped by `--parallel`. File-disjoint does
 not mean independent: the integration gate after the batch exists for the contradictions that pass through a
 shared type or config.
@@ -366,7 +368,11 @@ checked: a rotation there strands every worker. Each instruction the owner gives
 without a rotation.
 
 1. **Assemble the batch** and record `feature_tip` (the branch SHA every member branches from). Write each
-   member's brief and create its task (Initialisation, step 4), unless that was done at initialisation.
+   member's brief and create its task (Initialisation, step 4) — only for a member with no `task_id`. A
+   member whose task exists (created at Initialisation, or by an earlier assembly whose launch failed)
+   starts on that `task_id`: one ticket never gets a second task. When its brief file is missing from
+   `briefs/` (a rebuilt run directory), write it back from the task's stored spec, verbatim
+   (`orca orchestration task-list --json --full` returns each task's `spec`), before the start.
 2. **Start the members one by one, in ticket order** — one `worker-start` per member, chunk worktree and
    executor in one call. Never start them in parallel: start the next member only after the previous call
    has returned its receipt, and pause about 3 s between them (`sleep 3` in the same command). Children
@@ -425,11 +431,15 @@ without a rotation.
    ```
 
    The script types into your terminal, so it needs `$ORCA_TERMINAL_HANDLE`. When that is empty (you run as
-   an Orca chat), the watchdog is one background shell task instead: `sleep <minutes × 60>; echo WATCHDOG`,
-   started with a timeout above the sleep (a background task dies at its timeout, and the default can be
-   shorter than the sleep). Write its task id to `<run dir>/watchdog.task`; its exit wakes you as the
-   `WATCHDOG` line would. To arm it again or to disarm it, first stop the task that file names, then delete
-   the file.
+   an Orca chat) and you are Claude Code (`$CLAUDECODE` is `1`), the watchdog is one background Bash task
+   instead: `sleep <minutes × 60>; echo WATCHDOG`, started with a timeout above the sleep (a background task
+   dies at its timeout, and the default can be shorter than the sleep). Write its task id to
+   `<run dir>/watchdog.task`; its exit starts your next turn as the `WATCHDOG` line would. To arm it again
+   or to disarm it, first stop the task that file names, then delete the file. Any other coordinator with
+   no terminal has no reserve wake: a process exit is not proven to start its turn, and `orca automations`
+   schedules a one-off run only for a bot (`--once --by … --bot`), not a wake of this chat. Write one line
+   to `lessons` (`no reserve wake: <agent> chat`), say so in the status line of every wait, and skip arming
+   and disarming: a worker going in circles is found only when mail or the owner wakes you.
 
    **Mail has one reader.** `orca orchestration check` hands the batch to whoever runs it and marks it
    handled in the same moment: there is no ack and no second delivery. So mail is read by you, in your
@@ -443,6 +453,7 @@ without a rotation.
    minutes after each check of it. On every wake, after the mail, each evaluator whose `next_check` has
    come gets WATCHDOG steps 2 to 4 for itself alone. Then arm for the earliest `next_check`, in whole minutes rounded up, or
    45 when no Codex evaluator is live. Arming replaces the timer armed before, so there is one at a time.
+   A coordinator with no reserve wake (above) skips this arming and every disarm below.
    Disarm it when no dispatch is live — `"${CLAUDE_SKILL_DIR}/scripts/watchdog.sh" <run dir> off`, or stop
    the task of `watchdog.task` and delete the file: before a gate you run yourself, at the end of a batch,
    before a rotation.
@@ -778,8 +789,8 @@ Record each finished step in `final` of `state.json`.
    that the owner orders per ticket on top of the evaluator runs on the ticket's first round only: a later
    round is the evaluator's re-probe.
 
-   Every review worker — final and per batch, all three axes — is started the same way, with the agent
-   value of `reviewer`, once per axis:
+   Every review worker — final and per batch, for each axis its pass runs — is started the same way, with
+   the agent value of `reviewer`, one worker per axis:
 
    ```text
    orca orchestration worker-start --spec-file <review brief path of the axis> \
@@ -951,7 +962,7 @@ orca terminal create --worktree active --title "coordinator" --command '<brain l
 
 The successor binds the run to itself with `run-use` — from then on the run's mail wakes it and not you —
 and closes your terminal once it has taken the run (Start of every coordinator session), so the chats do
-not pile up. Do not close your own terminal: a successor that failed to start would leave the run
+not pile up; an Orca chat coordinator wrote `null` and leaves no terminal to close. Do not close your own terminal: a successor that failed to start would leave the run
 with no coordinator at all.
 
 Workers live by the same limit: one that has built a whole ticket is at the zone, so a round on top of it
