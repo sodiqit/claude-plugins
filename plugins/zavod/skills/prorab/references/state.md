@@ -101,7 +101,8 @@ thing happens, not when the session ends:
 - `owner` — every instruction the owner gave in the coordinator chat during the run: a changed priority, a
   ticket to skip, a rule for this run. It binds every later session as it bound the one that heard it.
 - `lessons` — a fact about this run's Orca, repository or machine that cost a retry, with what works: a
-  setup that outlasts the timeout, a command the installed Orca rejects, the `gh` account a push needs.
+  setup that outlasts the timeout, a command the installed Orca rejects, the `gh` account a push needs. A
+  lesson copied from an earlier run's `state.json` starts with `carried:`.
 - `open` — a question or an escalation sent to the owner and not answered. The answer, when it comes, moves
   the line into `owner`.
 - `handoff` — set only by a rotation, `null` otherwise. `terminal` is the handle the successor closes, or

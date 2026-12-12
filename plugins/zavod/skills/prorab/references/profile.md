@@ -28,7 +28,6 @@ Revision <date> · derived from <the rule files and measurements it was built fr
 | diff scan | <grep over the diff whose hits go to the evaluator verbatim> | … |
 | parallel | <n> — <why: cores, shared ports, shared state> | measurement |
 | review | <workflow name and how to invoke it over a range; `code-review` by default> | … |
-| review rounds | <n complete passes before delivery> | owner decision |
 | evaluator | <agent value for the ticket evaluators, `<agent>[:<model>][:<effort>]`; optional> | owner decision |
 | reviewer | <agent value for the code reviews; optional> | owner decision |
 | mutation | `stryker <command that takes --base=<base>>` \| `manual`; omitted means `manual` | owner decision |
@@ -64,9 +63,10 @@ inputs, what is a pass; omit the section when there are none>
   the review briefs.
 - `touches` of a ticket is matched against the area map: its rows give the executor the rule files to
   read, the evaluator's presence (`mandatory` means the evaluator runs on a strong model regardless of
-  ticket size; `by size` means it runs when the diff is more than trivial), and the extra gate commands
-  added to the ticket's scoped gate. `mandatory` is for money, contracts and shared domain code: it buys
-  a full pass on the strong model, which is the expensive thing in a run.
+  ticket size; `by size` means one bounded pass), and the extra gate commands
+  added to the ticket's scoped gate. In any area, skip the evaluator for a ticket that only adds tests
+  or docs and carries its own negative cases. `mandatory` is for money, contracts and shared domain code:
+  it buys a full pass on the strong model, which is the expensive thing in a run.
 - `full-gate cost: expensive` moves the full gate to the end of the feature and forbids it in tickets. A
   ticket criterion that names the full gate does not lift this: the final gate meets that criterion, and
   the ticket runs only the tests of the suite that reach its diff.
