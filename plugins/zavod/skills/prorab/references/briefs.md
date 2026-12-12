@@ -241,8 +241,8 @@ REAL INPUT — every finding names, as path:line, who in the project produces it
   a restart, a process crash between two writes, a race in a window of milliseconds whose outcome is one
   log row too many or too few. The one exception is a case the spec decides directly.
 
-[rejected findings:] REJECTED FINDINGS: Before you report or repair a finding, read `<rejected_findings
-  path>` and check the finding against it. Do not report or repair a finding of a class it lists.
+[rejected findings:] REJECTED FINDINGS: Before you report a finding, read `<rejected_findings path>` and
+  check the finding against it. Report no finding of a class it lists.
   A finding dropped this way is no BLOCKER and no GAP: at most one line
   "rejected by the bank: <finding>" in the report.
 
@@ -464,8 +464,8 @@ REAL INPUT — every finding names, as path:line, who in the project produces it
   Neither is a "what if" case, even on a real input: a power cut, a short blink of a database or broker,
   a restart, a process crash between two writes, a race in a window of milliseconds whose outcome is one
   log row too many or too few. The one exception is a case the spec decides directly.
-[rejected findings:] REJECTED FINDINGS: Before you report or repair a finding, read `<rejected_findings
-  path>` and check the finding against it. Do not report or repair a finding of a class it lists.
+[rejected findings:] REJECTED FINDINGS: Before you report a finding, read `<rejected_findings path>` and
+  check the finding against it. Report no finding of a class it lists.
   A finding dropped this way is no finding of any severity: at most one line
   "rejected by the bank: <finding>" in the report.
 ASSIGNMENT: <the line of this axis from the table>

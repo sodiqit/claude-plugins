@@ -965,14 +965,9 @@ and closes your terminal once it has taken the run (Start of every coordinator s
 not pile up; an Orca chat coordinator wrote `null` and leaves no terminal to close. Do not close your own terminal: a successor that failed to start would leave the run
 with no coordinator at all.
 
-Workers live by the same limit: one that has built a whole ticket is at the zone, so a round on top of it
-past round 2 takes a fresh worker, whatever the round's own size. One over the limit means the ticket was cut
-too big — the report says so.
+Use a fresh executor for round 3 (step 7).
 
-## Where the patterns come from
+## Why one writer per worktree
 
-Generator and sceptical evaluator, default-fail criteria, state in files, one thing per loop, the anatomy of
-a brief (goal, answer format, material, boundaries) — the long-running-agent harness literature. The parallel
-shape is our own conclusion: two writers in one tree overwrite each other; one writer per worktree plus a
-file split plus an external oracle (gate, evaluator, integration gate) is what makes parallel work hold. Orca
-supplies the worktree-per-worker, the supervised lifecycle and the cards; this skill supplies the loop.
+Two writers in one tree overwrite each other. One writer per worktree, a file split and an external oracle
+(gate, evaluator, integration gate) are what make parallel work hold.
