@@ -33,6 +33,7 @@ Revision <date> · derived from <the rule files and measurements it was built fr
 | mutation | `stryker <command that takes --base=<base>>` \| `manual`; omitted means `manual` | owner decision |
 | ci | <which PRs the CI runs on: every PR \| only the PR into the base branch \| none; whether it skips a draft> | <workflow file> |
 | delivery | <where the final PR goes, its rules> | … |
+| artifacts | `<absolute path of the pm-kit checkout>` [`data <absolute path of the project's pm-kit data folder>`]; omitted: the pm-kit found through `pm-run-overview` on PATH, data from `PM_DATA_DIR` | owner decision |
 | manual tail | <what only the owner runs after merge: deploys, migrations, stand checks> | … |
 
 ## Area map
@@ -83,6 +84,11 @@ inputs, what is a pass; omit the section when there are none>
   mutates only the changed lines of its scope in a sandbox, and prints a line `mutation: COMPLETE`,
   `NOTHING IN SCOPE`, `INCONCLUSIVE` or `FAILED`; the repository owns the command, its scope and its caps.
   How the run uses it: `SKILL.md`, Mutation mode.
+- `artifacts` says where the pm-kit bins live: `<kit>/bin/pm-run-overview` and `<kit>/bin/pm-visual-diff`,
+  with their formats in `<kit>/docs/artifacts.md`; `data` is the folder whose `pm.json` holds
+  `visual_diff.serve`. Without the slot, `command -v pm-run-overview` resolved with `realpath` gives
+  `<kit>/bin`, and `PM_DATA_DIR` gives `data`. Record both in `repo.artifacts`; a kit not found is
+  `null`, and the PR goes without artifacts (`SKILL.md`, PR artifacts).
 - `evaluator` and `reviewer` apply when the call gives no `--evaluator` or `--reviewer`. A flag of the
   call wins. Record the value that applies in `state.json`, as for a flag.
 - A profile that contradicts the rules loses: the rules are canonical, the profile is their digest, and
