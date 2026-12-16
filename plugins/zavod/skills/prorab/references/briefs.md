@@ -589,7 +589,8 @@ FIRST read <kit>/docs/artifacts.md, the pm-visual-diff part: it is the format yo
    "$(mktemp -d)/head" <head sha>`. One side at a time when both take one port.
 2. Pages: every route that renders a changed web path. Shoot each, full height, with Playwright at 1440
    and 390 on both sides, into <artifacts dir>/img/; keep the console errors and failed requests of
-   each side.
+   each side. Clip every shot to the window width, so a wide table cannot widen it:
+   `page.screenshot({ path, fullPage: true, clip: { x: 0, y: 0, width: <1440 or 390>, height: await page.evaluate(() => document.documentElement.scrollHeight) } })`.
 3. Write <artifacts dir>/visual-diff.json: pins on what changed on each head shot, one step per page
    walked, the console and network counts, the touched files; pr: 1 and head.sha: <head sha> — the
    coordinator sets both in its own copy when it publishes.
