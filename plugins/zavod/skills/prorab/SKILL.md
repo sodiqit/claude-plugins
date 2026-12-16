@@ -890,24 +890,32 @@ one line is `PR artifacts skipped: no pm-kit`, and step 4 still sends it. Otherw
 publishes nothing), then each head a CI repair pushes:
 
 1. `final.artifacts` already holds a `<sha8>:` entry — this head is published; stop here.
-2. **Build.** `<a>/run-overview.json` missing (every head but the one of the final summary) — start the
-   summary worker in the feature worktree with the full summary brief (`references/briefs.md`): range
-   `origin/<base>..H`, `<artifacts dir>` = `<a>`, report `<a>/summary.md`; the report check applies to it
-   as to any report. Then the slider, by the `WEB UI:` line of the summary report of `H`
-   (`reports/final-summary.md` for the first head, `<a>/summary.md` after it): `yes`, a `data` folder in
-   `repo.artifacts`, and a non-empty `visual_diff.serve` in `<data>/pm.json` — start the visual-diff
-   worker (`references/briefs.md`) in the feature worktree, `<artifacts dir>` = `<a>`, range
-   `origin/<base>..H`, report `<a>/visual-diff.md`. Any of the three missing — no worker, and the slider
-   line of `H` is `visual diff skipped: <no web UI in origin/<base>..H | no data folder | no
-   visual_diff.serve>`. The worker's `STATUS: SKIPPED: <why>` — no slider for `H`, and its line is
-   `visual diff skipped: <why>`.
+2. **Build.** A worker of `H` is done when its report file exists; no report — start that worker again,
+   with the same brief, and it writes its folder anew. The summary report of `H` is
+   `reports/final-summary.md` when `<a>` is the folder the final summary wrote, else `<a>/summary.md`:
+   missing — start the summary worker with the full summary brief (`references/briefs.md`): head sha `H`,
+   range `origin/<base>..H`, `<artifacts dir>` = `<a>`, report `<a>/summary.md`; the report check applies
+   to it as to any report. Then the slider, by the `WEB UI:` line of that report: `yes`, a `data` folder
+   in `repo.artifacts`, and a non-empty `visual_diff.serve` in `<data>/pm.json` — the visual-diff worker
+   (`references/briefs.md`), head sha `H`, `<artifacts dir>` = `<a>`, report `<a>/visual-diff.md`, started
+   when that report is missing. Any of the three missing — no worker, and the slider line of `H` is
+   `visual diff skipped: <no web UI in origin/<base>..H | no data folder | no visual_diff.serve>`. The
+   worker's `STATUS: SKIPPED: <why>` — no slider for `H`, and its line is `visual diff skipped: <why>`.
+   Both workers read and run the code of `H` only — the sha in the range, and a detached worktree at `H`
+   for anything they run — never the feature worktree, which a CI repair may change under them.
 3. **Publish**, once the workers of `H` are done and its checks have finished: with CI, the `--watch` on
    `H` ends, green or red; with none, right away. A push during a watch waits for the watch of its own
-   head. Set in `<a>/run-overview.json` `pr` = `feature_pr`, `commit` = `H`, and `checks` = its own rows
-   plus one row per check of `gh pr checks <feature_pr>`; run `<kit>/bin/pm-run-overview
-   <a>/run-overview.json --publish <feature worktree>#<feature_pr>`. When the worker of `H` reported
-   `DONE`, set `pr` and `head.sha` = `H` in `<a>/visual-diff.json` and run `<kit>/bin/pm-visual-diff
-   <a>/visual-diff.json --data <data> --publish <feature worktree>#<feature_pr>`.
+   head. The workers' JSON is the source and is never edited: each publish writes
+   `<a>/run-overview.publish.json` from `<a>/run-overview.json` anew, with `pr` = `feature_pr`, `commit`
+   = `H`, and `checks` = the worker's rows plus one row per check of `H`, its latest run, read by the sha
+   and not by the PR: `gh api repos/<owner>/<repo>/commits/<H>/check-runs --jq '.check_runs |
+   group_by(.name) | map(max_by(.id)) | .[] | [.name, .conclusion]'`. Run
+   `<kit>/bin/pm-run-overview <a>/run-overview.publish.json --publish <feature worktree>#<feature_pr>`.
+   When the worker of `H` reported `DONE`, write `<a>/visual-diff.publish.json` from
+   `<a>/visual-diff.json` the same way, with `pr` = `feature_pr` and `head.sha` = `H`, and run
+   `<kit>/bin/pm-visual-diff <a>/visual-diff.publish.json --data <data> --publish <feature
+   worktree>#<feature_pr>`. A `.publish.json` is the one file of `<a>` written over: it is derived, and
+   only the bin reads it.
 4. **One line per bin**: the last line of its stdout, or, when stdout is empty, the last line of its
    stderr; a slider that never ran has its skip line from step 2. Append them, `<sha8>:` first, to
    `final.artifacts`, then send the owner one message in the coordinator turn — the PR link and the
@@ -915,10 +923,10 @@ publishes nothing), then each head a CI repair pushes:
 
 The worktree form of the target lets the bin read `origin`: a repository off GitHub gets its one skip
 line, and the run goes on. With `gh_account`, run the bins under the same `GH_TOKEN=` prefix. An exit 2
-that names a JSON field is fixed in that field once and run again; any other failure is its line as the
+that names a JSON field is fixed once, in the source JSON when the worker wrote the field, and run again; any other failure is its line as the
 bin printed it, and the run goes on, delivered. A session that resumes in `delivery` with `feature_pr`
 set compares the PR's head with the last `<sha8>:` entry of `final.artifacts`: a head with no entry is
-built and published now, from step 2.
+built and published now, from step 2: the reports that exist are kept, the missing ones are started.
 
 ## Cleanup — once the feature PR is merged
 

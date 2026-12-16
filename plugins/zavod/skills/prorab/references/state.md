@@ -9,7 +9,7 @@ initialisation and is the one thing a fresh coordinator needs to find everything
 state.json          the run contract (below)
 briefs/             <ticket id>-<role>-r<round>.md — what was actually asked, written before the worker starts
 reports/            <ticket id>-<role>-r<round>.md, batch-<id>-review-r1-<axis>.md, final-review-r<n>-<axis>.md, final-summary.md — STATUS first line, === END === last line
-artifacts/<sha8>/   one folder per head of the feature PR, built from scratch: run-overview.json, visual-diff.json, img/, the check pages, summary.md and visual-diff.md of its workers
+artifacts/<sha8>/   one folder per head of the feature PR, built from scratch: run-overview.json, visual-diff.json, img/, the check pages, summary.md and visual-diff.md of its workers; *.publish.json, the coordinator's copies with pr, commit and CI rows
 tickets/            synthesized tickets only (spec items no ticket covered); the real tickets stay where they are
 STOP                its existence stops the run between batches; the content is not read
 watchdog.pid        the armed reserve timer of `scripts/watchdog.sh`; absent when none is armed

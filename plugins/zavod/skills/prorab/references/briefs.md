@@ -498,7 +498,8 @@ never into a repair.
 
 ## Summary worker — the top of the feature PR
 
-One per run, in the final gate, when the range is final. It reads the diff the coordinator never reads, so
+One per published head of the feature PR: the first in the final gate, when the range is final, and one for
+each head a CI repair pushes (`SKILL.md`, PR artifacts). It reads the diff the coordinator never reads, so
 the picture comes from the code and not from the wording of the tickets. What the two blocks hold, the form
 of an item, and the views with an example of each, are in [`pr-body.md`](pr-body.md): the worker reads that
 file from the absolute path in its brief, the coordinator reads it at Delivery. The executors' merge-danger
@@ -507,6 +508,8 @@ lines go in verbatim from their reports
 
 ```
 DESCRIBE, DO NOT FIX. Worktree: <feature worktree>, read-only. Range: origin/<base>..<head sha>. Spec: <ref>.
+Read the code of <head sha> by its sha (`git diff`, `git show <head sha>:<path>`): a repair may change
+the worktree while you work.
 Tickets merged: <id — goal, one line each>.
 Words: the domain terms of <the glossary the repository's rules name, or "the spec">.
 
@@ -549,14 +552,14 @@ Three rules of this run on top of that file:
     test); failed when the range does not meet it (why); no-test when no test proves it or the test proves
     another thing (why). A `superseded` criterion is no-test, and its why is the ticket it moved to or,
     with none, the `why` of its entry in `deviations` of <state.json path>;
-  - examples: real answers of the range's e2e tests (<the e2e command of the full gate>). Your worktree
-    stays untouched: `git worktree add --detach "$(mktemp -d)/e2e" HEAD`, install there as the rules say,
+  - examples: real answers of the range's e2e tests (<the e2e command of the full gate>), run on the head
+    sha only, never in the shared worktree: `git worktree add --detach "$(mktemp -d)/e2e" <head sha>`, install there as the rules say,
     add a log line of the response to the spec file that reaches each case, rerun that file there, copy
     the request and the response, then `git worktree remove --force` it. No e2e reaches the new
     behaviour — no examples;
   - run: each ticket with its rounds from <state.json path>, the review rounds from <final review report
     paths>;
-  - pr: 1 and commit: the sha `git rev-parse HEAD` prints — the coordinator sets both when it publishes.
+  - pr: 1 and commit: <head sha> — the coordinator sets both in its own copy when it publishes.
   Done when `<kit>/bin/pm-run-overview <that json> --out <artifacts dir>/check.html` exits 0 and a
   Playwright full-page shot of that file at 1440 and at 390 shows every block inside the page with no
   arrow across a box; a crowded diagram or db gets its `layout`, and you shoot again.
@@ -574,22 +577,23 @@ One per published head of the feature PR, after the summary of that head, only w
 report go to `<artifacts dir>` of that head; the report is `<artifacts dir>/visual-diff.md`.
 
 ```
-SHOOT, DO NOT FIX. Feature worktree: <feature worktree>, read-only. Range: origin/<base>..<head sha>.
+SHOOT, DO NOT FIX. Head: <head sha>. Range: origin/<base>..<head sha>. Leave every existing worktree as it
+is: a repair may change the feature worktree while you shoot.
 Serve: `<visual_diff.serve>` — builds the web app and starts it with stubbed API.
 Changed web paths: <the WEB UI line of the summary report>.
 
 FIRST read <kit>/docs/artifacts.md, the pm-visual-diff part: it is the format you write.
 
 1. Two sides. Base: `git worktree add --detach "$(mktemp -d)/base" origin/<base>`, install there as the
-   repository's rules say, run Serve in it. Head: run Serve in the feature worktree. One side at a time
-   when both take one port.
+   repository's rules say, run Serve in it. Head: the same in `git worktree add --detach
+   "$(mktemp -d)/head" <head sha>`. One side at a time when both take one port.
 2. Pages: every route that renders a changed web path. Shoot each, full height, with Playwright at 1440
    and 390 on both sides, into <artifacts dir>/img/; keep the console errors and failed requests of
    each side.
 3. Write <artifacts dir>/visual-diff.json: pins on what changed on each head shot, one step per page
-   walked, the console and network counts, the touched files; pr: 1 and head.sha: the sha `git rev-parse
-   HEAD` prints — the coordinator sets both when it publishes.
-4. Stop both servers; `git worktree remove --force` the base worktree.
+   walked, the console and network counts, the touched files; pr: 1 and head.sha: <head sha> — the
+   coordinator sets both in its own copy when it publishes.
+4. Stop both servers; `git worktree remove --force` both worktrees.
 Done when `<kit>/bin/pm-visual-diff <that json> --data <data> --out <artifacts dir>/check-vd.html`
 exits 0 with its `записано:` line.
 
