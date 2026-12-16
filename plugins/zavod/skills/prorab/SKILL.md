@@ -907,9 +907,18 @@ publishes nothing), then each head a CI repair pushes:
    `H` ends, green or red; with none, right away. A push during a watch waits for the watch of its own
    head. The workers' JSON is the source and is never edited: each publish writes
    `<a>/run-overview.publish.json` from `<a>/run-overview.json` anew, with `pr` = `feature_pr`, `commit`
-   = `H`, and `checks` = the worker's rows plus one row per check of `H`, its latest run, read by the sha
-   and not by the PR: `gh api repos/<owner>/<repo>/commits/<H>/check-runs --jq '.check_runs |
-   group_by(.name) | map(max_by(.id)) | .[] | [.name, .conclusion]'`. Run
+   = `H`, and `checks` = the worker's rows plus the CI rows of `H`, read by the sha and not by the PR, from
+   the commit's status check rollup — check runs and commit statuses both, every workflow:
+
+   ```sh
+   gh api graphql -F o=<owner> -F r=<repo> -F h=<H> -f query='query($o:String!,$r:String!,$h:GitObjectID!){repository(owner:$o,name:$r){object(oid:$h){...on Commit{statusCheckRollup{state contexts(first:100){nodes{__typename ...on CheckRun{name conclusion status startedAt checkSuite{workflowRun{workflow{name}}}} ...on StatusContext{context state createdAt}}}}}}}}' \
+     --jq '.data.repository.object.statusCheckRollup // empty | . as $s | ($s.contexts.nodes | map(if .__typename == "CheckRun" then {l: "\(.checkSuite.workflowRun.workflow.name // "check") / \(.name)", v: (.conclusion // .status), t: .startedAt} else {l: .context, v: .state, t: .createdAt} end) | group_by(.l) | map(max_by(.t)) | .[] | [.l, .v]), ["CI", $s.state] | @tsv'
+   ```
+
+   One row per line: a check run is labelled `<workflow> / <name>`, a commit status by its context, and a
+   label run twice keeps its latest run; the last line, `CI`, is the rollup state of the whole commit,
+   the overall CI row. A row is `ok` only at `SUCCESS` (a check run's `NEUTRAL` and `SKIPPED` too). No
+   output — `H` has no CI, and no CI rows. Run
    `<kit>/bin/pm-run-overview <a>/run-overview.publish.json --publish <feature worktree>#<feature_pr>`.
    When the worker of `H` reported `DONE`, write `<a>/visual-diff.publish.json` from
    `<a>/visual-diff.json` the same way, with `pr` = `feature_pr` and `head.sha` = `H`, and run
