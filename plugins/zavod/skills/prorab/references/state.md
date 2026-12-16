@@ -39,7 +39,7 @@ Dispatch reports it and it passes the report check.
   "feature_pr": null,
   "final": { "gate": "<sha the full gate was green on | null>", "reviews": ["reports/final-review-r1-<axis>.md — <verdict>"],
              "repairs": 0, "completeness": "pending|done", "summary": "pending|done",
-             "visual_diff": "pending|done|<the one skip line>", "artifacts": ["<sha7>: <the last stdout line of each bin>"] },
+             "visual_diff": "pending|done|<the one skip line>", "artifacts": ["<sha7>: <per bin, the last stdout line, or the last stderr line when stdout is empty>"] },
   "owner": ["<ISO 8601> — <an instruction the owner gave in the coordinator chat, word for word>"],
   "lessons": ["<what failed once in this run, and what works instead>"],
   "open": ["<a message to the owner that has no answer yet>"],

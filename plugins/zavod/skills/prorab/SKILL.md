@@ -769,7 +769,8 @@ Record each finished step in `final` of `state.json`.
    projects, the pick is a union: every row that matches adds its run, and one change can need several.
    A run that skips tests the change can break does not stand in for them — a browser mode that leaves
    out the api-only tests does not prove a backend change. When the table and the change disagree, run
-   more, and report the table as a finding against the profile.
+   more, and report the table as a finding against the profile. Each attempt of the full gate, a rerun after
+   a repair included, saves its whole output to `reports/final-gate-r<n>.txt`, `<n>` counting from 1.
 2. **Review** — three review workers in the feature worktree, started at once through Orca over
    `origin/<base>..HEAD` with the spec as the originating document, one per axis (`references/briefs.md`,
    Review workers): **spec** and **standards** each call the Skill tool with "code-review" for their one axis, **architecture**
@@ -815,13 +816,15 @@ Record each finished step in `final` of `state.json`.
    `references/briefs.md`: `worker-start --spec-file <summary brief path> --task-title "final summary"
    --worktree current --agent claude --model opus --effort medium --json`. Report to
    `reports/final-summary.md`: the `Summary` view and the `Merge danger` of the whole feature, drawn from
-   the diff you do not read. With `repo.artifacts` set, the same worker writes `artifacts/run-overview.json`
-   of the run directory and a `WEB UI:` line in the report (its brief has both). When that line is `yes`
-   and `visual_diff.serve` in `<data>/pm.json` is a non-empty string, start the visual-diff worker
-   (`references/briefs.md`) in the feature worktree; it writes `artifacts/visual-diff.json`. Otherwise
-   record in `final.visual_diff` one line, `visual diff skipped: <no web UI in the range | no
+   the diff you do not read. With `repo.artifacts` at `null` the brief has no `[artifacts:]` lines, and
+   the step is done when `reports/final-summary.md` passes the report check. With it set, the same worker
+   also writes `artifacts/run-overview.json` of the run directory and a `WEB UI:` line in the report. When
+   that line is `yes` and `visual_diff.serve` in `<data>/pm.json` is a non-empty string, start the
+   visual-diff worker (`references/briefs.md`) in the feature worktree; its report decides
+   `final.visual_diff`: `STATUS: DONE` — `done`, `STATUS: SKIPPED: <why>` — `visual diff skipped: <why>`.
+   Without the worker, `final.visual_diff` is the line `visual diff skipped: <no web UI in the range | no
    visual_diff.serve | no data folder>`. The step is done when `reports/final-summary.md` passes the
-   report check and each artifact JSON exists or has its skip line.
+   report check, `artifacts/run-overview.json` exists, and `final.visual_diff` is no longer `pending`.
 5. Parent card: `--workspace-status in-review --comment "<N>/<N> merged · gate green · report <path>"`.
    A spec that is a GitHub issue moves to `In Review` on its board (The board, above).
 
@@ -878,30 +881,39 @@ is the one the owner opens to find the PR.
 **The feature PR's CI is the last gate, and it is yours.** When the `ci` slot gives that PR a CI, start
 `gh pr checks <feature_pr> --watch` right after the PR is created (single-ticket mode: made ready). Red — a
 repair worker in the feature worktree, briefed as for a red final gate with the failing log
-(`gh run view <run-id> --log-failed`) as "what is red"; it pushes, you publish the PR artifacts again
-for the new head (below), and you watch again. Report the CI result with the PR link and the artifact
-lines: the delivery is not reported as done before the checks are green.
+(`gh run view <run-id> --log-failed`) as "what is red"; it pushes, and you watch again. Report the CI
+result with the PR link: the delivery is not reported as done before the checks are green.
 
-**PR artifacts — the feature PR only.** A ticket PR never gets them. With `repo.artifacts` at `null`, the
-artifact line is `PR artifacts skipped: no pm-kit`; otherwise read `<kit>/docs/artifacts.md` once, then
-publish when the checks of the PR settle (the `--watch` ends; with no CI, right after the PR exists) and
-again after every push to the feature PR. The JSON is the workers'; the bins build and publish the page,
-and you touch only the fields below. For the current head:
+**PR artifacts — the feature PR only.** A ticket PR never gets them. They are published once per head
+`H` of the feature PR, after the checks of `H` finish: the `--watch` on `H` ends, green or red; with no
+CI, right after `H` is pushed (the PR's creation is the first). A push during a watch waits for the watch
+of its own head. With `repo.artifacts` at `null` no bin runs: the one line is `PR artifacts skipped: no
+pm-kit`, and step 5 still sends it. Otherwise read `<kit>/docs/artifacts.md` once. `<a>` below is
+`<run_dir>/artifacts`, an absolute path, and every path given to a bin is absolute. For head `H`:
 
 1. `H` = `gh pr view <feature_pr> --json headRefOid -q .headRefOid`, `h7` = its first seven characters.
-2. Copy `artifacts/run-overview.json` to `artifacts/run-overview-<h7>.json` with `pr` = `feature_pr`,
-   `commit` = `H`, and `checks` = its own rows plus one row per check of `gh pr checks <feature_pr>`. Run
-   `<kit>/bin/pm-run-overview artifacts/run-overview-<h7>.json --publish <feature worktree>#<feature_pr>`.
-3. When `artifacts/visual-diff.json` exists, copy it to `artifacts/visual-diff-<h7>.json` with `pr` =
-   `feature_pr` and `head.sha` = `H`, and run `<kit>/bin/pm-visual-diff artifacts/visual-diff-<h7>.json
-   --data <data> --publish <feature worktree>#<feature_pr>`. Without it, the artifact line is the skip line
-   of `final.visual_diff`.
+   `final.artifacts` already holds an `<h7>:` entry — this head is published; stop here.
+2. **Fresh data.** For the first head, the workers' JSON is fresh. For a head a repair pushed, read
+   `git diff --stat <last published head>..H`: a change to a web path of the summary's `WEB UI:` line
+   gets a new visual-diff worker; a change to a migration, to a component of the diagram, or to a test
+   that a criterion names gets the summary worker again, briefed with its `[artifacts:]` lines only. Any
+   other repair leaves both JSON as they are. Wait for those workers before the next step.
+3. Copy `<a>/run-overview.json` to `<a>/run-overview-<h7>.json` with `pr` = `feature_pr`, `commit` = `H`,
+   and `checks` = its own rows plus one row per check of `gh pr checks <feature_pr>`. Run
+   `<kit>/bin/pm-run-overview <a>/run-overview-<h7>.json --publish <feature worktree>#<feature_pr>`.
+4. When `<a>/visual-diff.json` exists, copy it to `<a>/visual-diff-<h7>.json` with `pr` = `feature_pr` and
+   `head.sha` = `H`, and run `<kit>/bin/pm-visual-diff <a>/visual-diff-<h7>.json --data <data> --publish
+   <feature worktree>#<feature_pr>`. Without it, the artifact line is `final.visual_diff`.
+5. **One line per bin**: the last line of its stdout, or, when stdout is empty, the last line of its
+   stderr. Append them, `<h7>:` first, to `final.artifacts`, then send the owner one message in the
+   coordinator turn — the PR link and the lines — whatever the CI does.
 
 The worktree form of the target lets the bin read `origin`: a repository off GitHub gets its one skip
 line, and the run goes on. With `gh_account`, run the bins under the same `GH_TOKEN=` prefix. An exit 2
-that names a JSON field is fixed in that field once and run again; any other failure is the artifact
-line as the bin printed it — the run goes on, delivered. Done when each bin has one line (`опубликовано:`,
-a skip or a failure); append the lines, `<h7>:` first, to `final.artifacts`.
+that names a JSON field is fixed in that field once and run again; any other failure is its line as the
+bin printed it, and the run goes on, delivered. A session that resumes in `delivery` with `feature_pr`
+set compares the PR's head with the last `<h7>:` entry of `final.artifacts`: a head with no entry is
+published now, after its checks.
 
 ## Cleanup — once the feature PR is merged
 

@@ -540,19 +540,22 @@ Three rules of this run on top of that file:
   - dangers: the Merge danger items that cost something the day the PR merges (lost data, a broken page
     or client, a database that fails to migrate), at most three, the most serious first, each its bold
     claim as one short sentence; the PR body holds the rest;
-  - checks: one row per run of the final gate, from <final gate log paths>;
+  - checks: one row per run of the last full gate attempt, from <the reports/final-gate-r<n>.txt paths>;
   - db: when the range migrates a database — the tables before and after, and what the migrations drop
     without a copy; no migration — no db;
   - criteria: one group per ticket, every criterion of `tickets[].criteria` of <state.json path>, its
     status judged from the range, not from the box: proved when a test of the range proves it (name the
     test); failed when the range does not meet it (why); no-test when no test proves it or the test proves
-    another thing (why). A `superseded` criterion names the ticket it moved to;
-  - examples: real answers of the range's e2e tests (<the e2e command of the full gate>): rerun the spec
-    file that reaches each case and copy the request and the response it got. A temporary log line is
-    reverted before you report. No e2e reaches the new behaviour — no examples;
+    another thing (why). A `superseded` criterion is no-test, and its why is the ticket it moved to or,
+    with none, the `why` of its entry in `deviations` of <state.json path>;
+  - examples: real answers of the range's e2e tests (<the e2e command of the full gate>). Your worktree
+    stays untouched: `git worktree add --detach "$(mktemp -d)/e2e" HEAD`, install there as the rules say,
+    add a log line of the response to the spec file that reaches each case, rerun that file there, copy
+    the request and the response, then `git worktree remove --force` it. No e2e reaches the new
+    behaviour — no examples;
   - run: each ticket with its rounds from <state.json path>, the review rounds from <final review report
     paths>;
-  - pr: 1 and commit: HEAD — the coordinator sets both when it publishes.
+  - pr: 1 and commit: the sha `git rev-parse HEAD` prints — the coordinator sets both when it publishes.
   Done when `<kit>/bin/pm-run-overview <that json> --out <run dir>/artifacts/check.html` exits 0 and a
   Playwright full-page shot of that file at 1440 and at 390 shows every block inside the page with no
   arrow across a box; a crowded diagram or db gets its `layout`, and you shoot again.
@@ -582,13 +585,14 @@ FIRST read <kit>/docs/artifacts.md, the pm-visual-diff part: it is the format yo
    and 390 on both sides, into <run dir>/artifacts/img/; keep the console errors and failed requests of
    each side.
 3. Write <run dir>/artifacts/visual-diff.json: pins on what changed on each head shot, one step per page
-   walked, the console and network counts, the touched files; pr: 1 and head.sha: HEAD — the coordinator
-   sets both when it publishes.
+   walked, the console and network counts, the touched files; pr: 1 and head.sha: the sha `git rev-parse
+   HEAD` prints — the coordinator sets both when it publishes.
 4. Stop both servers; `git worktree remove --force` the base worktree.
 Done when `<kit>/bin/pm-visual-diff <that json> --data <data> --out <run dir>/artifacts/check-vd.html`
 exits 0 with its `записано:` line.
 
-REPORT: <report path>, first line STATUS: DONE | SKIPPED: <why the pages could not be shot>, then the pages
-with their routes and the bin's line, last line === END ===.
+REPORT: <report path>, first line STATUS: DONE | SKIPPED: <why the pages could not be shot, one line>,
+then the pages with their routes and the bin's line, last line === END ===. A Serve that fails on either
+side is SKIPPED with its error line.
 worker_done --outcome succeeded --report-path <report path>.
 ```
