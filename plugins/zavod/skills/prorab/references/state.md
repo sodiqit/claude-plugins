@@ -9,6 +9,7 @@ initialisation and is the one thing a fresh coordinator needs to find everything
 state.json          the run contract (below)
 briefs/             <ticket id>-<role>-r<round>.md — what was actually asked, written before the worker starts
 reports/            <ticket id>-<role>-r<round>.md, batch-<id>-review-r1-<axis>.md, final-review-r<n>-<axis>.md, final-summary.md — STATUS first line, === END === last line
+artifacts/<sha8>/   one folder per head of the feature PR, built from scratch: run-overview.json, visual-diff.json, img/, the check pages, summary.md and visual-diff.md of its workers; *.publish.json, the coordinator's copies with pr, commit and CI rows
 tickets/            synthesized tickets only (spec items no ticket covered); the real tickets stay where they are
 STOP                its existence stops the run between batches; the content is not read
 watchdog.pid        the armed reserve timer of `scripts/watchdog.sh`; absent when none is armed
@@ -32,11 +33,13 @@ Dispatch reports it and it passes the report check.
   "status": "running|blocked|delivered|merged", "started_at": "<ISO 8601>", "finished_at": null,
   "phase": "batches|final-gate|delivery|cleanup",
   "repo": { "gate": "<command>", "full_gate": "<command or same>", "naming": "<rule>", "commit": "<rule>",
-            "review": "<workflow or null>", "mutation": "stryker <command> | manual", "gh_account": "<login or null>", "customs": ["…"] },
+            "review": "<workflow or null>", "mutation": "stryker <command> | manual", "gh_account": "<login or null>",
+            "artifacts": { "kit": "<absolute pm-kit path>", "data": "<absolute path or null>" } | null, "customs": ["…"] },
   "overlaps": [["03", "05"]],
   "feature_pr": null,
   "final": { "gate": "<sha the full gate was green on | null>", "reviews": ["reports/final-review-r1-<axis>.md — <verdict>"],
-             "repairs": 0, "completeness": "pending|done", "summary": "pending|done" },
+             "repairs": 0, "completeness": "pending|done", "summary": "pending|done",
+             "artifacts": ["<sha8>: <per bin, the last stdout line, or the last stderr line when stdout is empty>"] },
   "owner": ["<ISO 8601> — <an instruction the owner gave in the coordinator chat, word for word>"],
   "lessons": ["<what failed once in this run, and what works instead>"],
   "open": ["<a message to the owner that has no answer yet>"],
