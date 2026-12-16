@@ -86,9 +86,9 @@ inputs, what is a pass; omit the section when there are none>
   How the run uses it: `SKILL.md`, Mutation mode.
 - `artifacts` says where the pm-kit bins live: `<kit>/bin/pm-run-overview` and `<kit>/bin/pm-visual-diff`,
   with their formats in `<kit>/docs/artifacts.md`; `data` is the folder whose `pm.json` holds
-  `visual_diff.serve`. Without the slot, the kit is
-  `dirname "$(dirname "$(realpath "$(command -v pm-run-overview)")")"` (the bin, then `bin/`, then the
-  checkout), and `PM_DATA_DIR` gives `data`. Record both in `repo.artifacts`; a kit not found is
+  `visual_diff.serve`. Without the slot, run `command -v pm-run-overview` first: it prints nothing — the
+  kit is not found. Otherwise the kit is `dirname "$(dirname "$(realpath <that path>)")"` (the bin, then
+  `bin/`, then the checkout), and `PM_DATA_DIR` gives `data`. Record both in `repo.artifacts`; a kit not found is
   `null`, and the PR goes without artifacts (`SKILL.md`, PR artifacts).
 - `evaluator` and `reviewer` apply when the call gives no `--evaluator` or `--reviewer`. A flag of the
   call wins. Record the value that applies in `state.json`, as for a flag.

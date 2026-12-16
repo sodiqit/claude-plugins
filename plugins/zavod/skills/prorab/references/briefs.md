@@ -27,7 +27,8 @@ with the path filled in, when `rejected_findings` of `state.json` holds a path; 
 The brief names the file and never copies it: the owner's bank can grow while the run goes on.
 
 The lines marked `[artifacts:]` in the summary template go in when `repo.artifacts` of `state.json` is set;
-with `null` they are left out. `<kit>` and `<data>` are its two paths, `<run dir>` the run directory.
+with `null` they are left out. `<kit>` and `<data>` are its two paths; `<artifacts dir>` is the folder of
+the head the worker builds for, `<run dir>/artifacts/<sha8 of that head>/` (`SKILL.md`, PR artifacts).
 
 ## Executor
 
@@ -505,7 +506,7 @@ lines go in verbatim from their reports
 (`grep -h -A4 "DOOR:" reports/*-exec-*.md`).
 
 ```
-DESCRIBE, DO NOT FIX. Worktree: <feature worktree>, read-only. Range: origin/<base>..HEAD. Spec: <ref>.
+DESCRIBE, DO NOT FIX. Worktree: <feature worktree>, read-only. Range: origin/<base>..<head sha>. Spec: <ref>.
 Tickets merged: <id — goal, one line each>.
 Words: the domain terms of <the glossary the repository's rules name, or "the spec">.
 
@@ -533,7 +534,7 @@ Three rules of this run on top of that file:
       <ticket id: DOOR …; BLAST RADIUS … — or "none reported">
 
 [artifacts:] RUN OVERVIEW — the page the owner opens first on the PR: a picture with little text. Write
-  <run dir>/artifacts/run-overview.json in the pm-run-overview format of <kit>/docs/artifacts.md (read it
+  <artifacts dir>/run-overview.json in the pm-run-overview format of <kit>/docs/artifacts.md (read it
   first). Its words are in <the language the owner writes in>; a criterion text stays verbatim, and its
   `short` is a few words in that language. Where each part comes from:
   - diagram: the components the range adds or changes and the ones they call, one node each;
@@ -556,7 +557,7 @@ Three rules of this run on top of that file:
   - run: each ticket with its rounds from <state.json path>, the review rounds from <final review report
     paths>;
   - pr: 1 and commit: the sha `git rev-parse HEAD` prints — the coordinator sets both when it publishes.
-  Done when `<kit>/bin/pm-run-overview <that json> --out <run dir>/artifacts/check.html` exits 0 and a
+  Done when `<kit>/bin/pm-run-overview <that json> --out <artifacts dir>/check.html` exits 0 and a
   Playwright full-page shot of that file at 1440 and at 390 shows every block inside the page with no
   arrow across a box; a crowded diagram or db gets its `layout`, and you shoot again.
 [artifacts:] WEB UI: after the two blocks, one line `WEB UI: yes — <paths>` when the range changes files a
@@ -568,11 +569,12 @@ worker_done --outcome succeeded --report-path <report path>.
 
 ## Visual-diff worker — the before/after slider of the feature PR
 
-One per run, after the summary worker, only when its `WEB UI:` line is `yes` and the project's `pm.json`
-has `visual_diff.serve` (`SKILL.md`, the final gate). The report goes to `reports/final-visual-diff.md`.
+One per published head of the feature PR, after the summary of that head, only when its `WEB UI:` line is
+`yes` and the project's `pm.json` has `visual_diff.serve` (`SKILL.md`, PR artifacts). Its files and its
+report go to `<artifacts dir>` of that head; the report is `<artifacts dir>/visual-diff.md`.
 
 ```
-SHOOT, DO NOT FIX. Feature worktree: <feature worktree>, read-only. Range: origin/<base>..HEAD.
+SHOOT, DO NOT FIX. Feature worktree: <feature worktree>, read-only. Range: origin/<base>..<head sha>.
 Serve: `<visual_diff.serve>` — builds the web app and starts it with stubbed API.
 Changed web paths: <the WEB UI line of the summary report>.
 
@@ -582,13 +584,13 @@ FIRST read <kit>/docs/artifacts.md, the pm-visual-diff part: it is the format yo
    repository's rules say, run Serve in it. Head: run Serve in the feature worktree. One side at a time
    when both take one port.
 2. Pages: every route that renders a changed web path. Shoot each, full height, with Playwright at 1440
-   and 390 on both sides, into <run dir>/artifacts/img/; keep the console errors and failed requests of
+   and 390 on both sides, into <artifacts dir>/img/; keep the console errors and failed requests of
    each side.
-3. Write <run dir>/artifacts/visual-diff.json: pins on what changed on each head shot, one step per page
+3. Write <artifacts dir>/visual-diff.json: pins on what changed on each head shot, one step per page
    walked, the console and network counts, the touched files; pr: 1 and head.sha: the sha `git rev-parse
    HEAD` prints — the coordinator sets both when it publishes.
 4. Stop both servers; `git worktree remove --force` the base worktree.
-Done when `<kit>/bin/pm-visual-diff <that json> --data <data> --out <run dir>/artifacts/check-vd.html`
+Done when `<kit>/bin/pm-visual-diff <that json> --data <data> --out <artifacts dir>/check-vd.html`
 exits 0 with its `записано:` line.
 
 REPORT: <report path>, first line STATUS: DONE | SKIPPED: <why the pages could not be shot, one line>,
