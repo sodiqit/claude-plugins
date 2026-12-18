@@ -26,6 +26,11 @@ The line marked `[rejected findings:]` in the evaluator, review and repair templ
 with the path filled in, when `rejected_findings` of `state.json` holds a path; with `null` it is left out.
 The brief names the file and never copies it: the owner's bank can grow while the run goes on.
 
+The block marked `[stryker:]` in the executor template and the line marked so in the rework block go in
+when `repo.mutation` of `state.json` is `stryker <command>`: `<the command>` is that command with the SHA of
+the ticket's feature tip in place of `<base>`, as in the evaluator's `MUTATION` block. With `manual` they
+are left out.
+
 The lines marked `[artifacts:]` in the summary template go in when `repo.artifacts` of `state.json` is set;
 with `null` they are left out. `<kit>` and `<data>` are its two paths; `<artifacts dir>` is the folder of
 the head the worker builds for, `<run dir>/artifacts/<sha8 of that head>/` (`SKILL.md`, PR artifacts).
@@ -87,6 +92,24 @@ RULES:
     commit per meaningful step, and the repository's commit rules for what one commit may contain.
     Before your first commit, load the `technical-writing` skill with the Skill tool (in Codex, invoke
     `$technical-writing`) and follow its rules for the commit and PR titles.
+
+[stryker:] CHECK BEFORE HAND-IN — after the criteria are green and committed, before the report:
+  1. Run `cd <worktree> && <the command>` once. The result is the line that starts with `mutation:`.
+  2. Sort each survivor into one bucket:
+     hides a bug — under this mutant a consumer (a caller, a user, a stored row) on real production inputs
+                   sees a violation of the ticket or spec contract: write a test of the consumer's scenario
+                   that goes red on it;
+     equivalent  — the logic is still right in substance, or no consumer can see the difference: one line
+                   "<mutant> — <ground>", no test;
+     not decided — no harm proven and no ground: one line, no test.
+     A survivor on a boundary that the spec or the ticket names (a limit, a deadline, a retry count, a
+     precision, an HTTP status range, an empty or missing value of a named field) hides a bug, never "not
+     decided": real data reaches those boundaries.
+  3. The kill count is not a target. Never make a scenario less real to kill a mutant. Test the consumer's
+     scenario, never an implementation detail: the number or order of calls, a list of exports, a
+     snapshot, a full message text.
+  4. If you added tests: commit, and run the command once more. Two runs at most.
+  5. Write the buckets and the `mutation:` line of each run to <mutation file path>, not to the report.
 
 DONE:
   1. `git -C <worktree> push -u origin <child branch>`.
@@ -181,6 +204,8 @@ A red gate is never disputed, and neither is a finding marked REJECTED. Push, re
 write a new report to <report path r+1>: one FIX or DISPUTE line per finding, STATUS first line,
 === END === last. A round of disputes only is STATUS: DONE with no new commit. Do not weaken a test to make
 it green.
+[stryker:] Before that report, run the CHECK BEFORE HAND-IN of <round-1 brief path> again, with
+<mutation file path r+1>.
 ```
 
 ## Conflict block — when the PR will not merge
