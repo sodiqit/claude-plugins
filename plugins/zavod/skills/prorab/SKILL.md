@@ -59,7 +59,8 @@ particular repository.
 - `--resume` — continue a run from its recorded state; the second stage below always carries it.
 
 **An agent value** (`--evaluator`, `--reviewer`, `--brain`) is `<agent>[:<model>][:<effort>]`: `codex`, `codex:high`,
-`codex:gpt-6.1-sol`, `codex:gpt-6.1-sol:xhigh`, `claude:opus:high`. The agent is `claude` or `codex`. The
+`codex:<model>`, `codex:<model>:xhigh`, `claude:opus:high`. The model id is the one the owner names, or the
+top-level `model` of `~/.codex/config.toml` when the owner names none. The agent is `claude` or `codex`. The
 last part is the effort when it is one of `minimal`, `low`, `medium`, `high`, `xhigh`, `max`; any other part
 is the model, an id of that agent, passed to Orca as written. Both are optional. A part that is left out
 takes the default: for `claude` the one its role states below; for `codex` the one in the owner's Codex
