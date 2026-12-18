@@ -26,6 +26,11 @@ The line marked `[rejected findings:]` in the evaluator, review and repair templ
 with the path filled in, when `rejected_findings` of `state.json` holds a path; with `null` it is left out.
 The brief names the file and never copies it: the owner's bank can grow while the run goes on.
 
+The block marked `[stryker:]` in the executor template and the line marked so in the rework block go in
+when `repo.mutation` of `state.json` is `stryker <command>`: `<the command>` is that command with the SHA of
+the ticket's feature tip in place of `<base>`, as in the evaluator's `MUTATION` block. With `manual` they
+are left out.
+
 The lines marked `[artifacts:]` in the summary template go in when `repo.artifacts` of `state.json` is set;
 with `null` they are left out. `<kit>` and `<data>` are its two paths; `<artifacts dir>` is the folder of
 the head the worker builds for, `<run dir>/artifacts/<sha8 of that head>/` (`SKILL.md`, PR artifacts).
@@ -87,6 +92,28 @@ RULES:
     commit per meaningful step, and the repository's commit rules for what one commit may contain.
     Before your first commit, load the `technical-writing` skill with the Skill tool (in Codex, invoke
     `$technical-writing`) and follow its rules for the commit and PR titles.
+
+[stryker:] CHECK BEFORE HAND-IN — after the criteria are green and committed, before the report:
+  1. Run `cd <worktree> && <the command>` once. The result is the line that starts with `mutation:`.
+  2. Sort each survivor into one bucket:
+     hides a bug — under this mutant a consumer (a caller, a user, a stored row) on real production inputs
+                   sees a violation of the ticket or spec contract: write a test of the consumer's scenario
+                   that goes red on it;
+     equivalent  — only on one of three grounds: the compiled or formatted text is the same; an argument
+                   over the inputs the contract allows shows the consumer sees the same result; an
+                   exhaustive run over a stated finite domain. One line "equivalent: <mutation> — <ground> —
+                   <argument or command and result>", no test;
+     not decided — no harm proven and no ground: one line, no test. A green sample of inputs is "no
+                   difference observed on <domain>", not a ground.
+     A survivor on a boundary that the spec or the ticket names (a limit, a deadline, a retry count, a
+     precision, an HTTP status range, an empty or missing value of a named field) is checked at that edge,
+     never put in "not decided": real data reaches those boundaries. It hides a bug when the consumer sees
+     a contract violation at that edge; otherwise it is equivalent, with its ground.
+  3. The kill count is not a target. Never make a scenario less real to kill a mutant. Test the consumer's
+     scenario, never an implementation detail: the number or order of calls, a list of exports, a
+     snapshot, a full message text.
+  4. If you added tests: commit, and run the command once more. Two runs at most.
+  5. Write the buckets and the `mutation:` line of each run to <mutation file path>, not to the report.
 
 DONE:
   1. `git -C <worktree> push -u origin <child branch>`.
@@ -177,7 +204,10 @@ Answer each BLOCKER with one of two:
             OUTSIDE THREAT — a fact with its source on why the change of its MUTATION does not happen.
             The next evaluator reruns both sides and rules. A rejected dispute is final: that finding is
             fixed in the next round, not argued again. A dispute without evidence is a FIX you skipped.
-A red gate is never disputed, and neither is a finding marked REJECTED. Push, rerun the check commands, and
+A red gate is never disputed, and neither is a finding marked REJECTED.
+[stryker:] After the FIX commits, before the push, run the CHECK BEFORE HAND-IN of <round-1 brief path>
+  again, with <mutation file path r+1>. A round of disputes only skips it.
+Push, rerun the check commands, and
 write a new report to <report path r+1>: one FIX or DISPUTE line per finding, STATUS first line,
 === END === last. A round of disputes only is STATUS: DONE with no new commit. Do not weaken a test to make
 it green.

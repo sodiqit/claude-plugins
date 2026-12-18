@@ -622,10 +622,15 @@ without a rotation.
    `references/profile.md`). You fill the evaluator brief's `MUTATION` block from it: for `stryker`, the
    command after the word `stryker`, with `<base>` replaced by the SHA of the ticket's `<feature tip>` — the commit the ticket
    branched from, the same SHA in every round. In a one-ticket run the feature branch itself moves, so
-   its current head is never the base. The tool is the evaluator's alone: every evaluator round whose brief has the `stryker` line runs it
-   once on the head it judges, re-probe rounds included. An executor that answers a mutation finding
-   applies that one mutation by hand to a copy and shows the test that now goes red; it never runs the
-   tool. What the evaluator could not check — the ranges under its `unchecked:` heading — you append to
+   its current head is never the base. With `stryker` the executor runs the tool once before hand-in, and
+   once more only when it added tests (two runs at most), by the `CHECK BEFORE HAND-IN` block of its
+   brief: the same command, the same `<base>`, and `<mutation file path>` =
+   `reports/<ticket id>-exec-r<round>-mutation.md`. That file never goes to the evaluator, neither in its
+   brief nor in a slot for facts. Independent of the executor's runs, every evaluator round whose brief
+   has the `stryker` line runs the tool once on the head it judges, re-probe rounds included, by its own
+   verdict rules. Other modes add no block to the executor brief. An executor that answers a mutation
+   finding applies that one mutation by hand to a copy and shows the test that now goes red. What the
+   evaluator could not check — the ranges under its `unchecked:` heading — you append to
    `untested` before the transition, with the reason (`not mutated: <the tool's result>`) and the report
    path. The verdict rules of both modes are in the evaluator brief.
 
