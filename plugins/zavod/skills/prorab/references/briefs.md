@@ -99,12 +99,16 @@ RULES:
      hides a bug — under this mutant a consumer (a caller, a user, a stored row) on real production inputs
                    sees a violation of the ticket or spec contract: write a test of the consumer's scenario
                    that goes red on it;
-     equivalent  — the logic is still right in substance, or no consumer can see the difference: one line
-                   "<mutant> — <ground>", no test;
-     not decided — no harm proven and no ground: one line, no test.
+     equivalent  — only on one of three grounds: the compiled or formatted text is the same; an argument
+                   over the inputs the contract allows shows the consumer sees the same result; an
+                   exhaustive run over a stated finite domain. One line "equivalent: <mutation> — <ground> —
+                   <argument or command and result>", no test;
+     not decided — no harm proven and no ground: one line, no test. A green sample of inputs is "no
+                   difference observed on <domain>", not a ground.
      A survivor on a boundary that the spec or the ticket names (a limit, a deadline, a retry count, a
-     precision, an HTTP status range, an empty or missing value of a named field) hides a bug, never "not
-     decided": real data reaches those boundaries.
+     precision, an HTTP status range, an empty or missing value of a named field) is checked at that edge,
+     never put in "not decided": real data reaches those boundaries. It hides a bug when the consumer sees
+     a contract violation at that edge; otherwise it is equivalent, with its ground.
   3. The kill count is not a target. Never make a scenario less real to kill a mutant. Test the consumer's
      scenario, never an implementation detail: the number or order of calls, a list of exports, a
      snapshot, a full message text.
@@ -200,12 +204,13 @@ Answer each BLOCKER with one of two:
             OUTSIDE THREAT — a fact with its source on why the change of its MUTATION does not happen.
             The next evaluator reruns both sides and rules. A rejected dispute is final: that finding is
             fixed in the next round, not argued again. A dispute without evidence is a FIX you skipped.
-A red gate is never disputed, and neither is a finding marked REJECTED. Push, rerun the check commands, and
+A red gate is never disputed, and neither is a finding marked REJECTED.
+[stryker:] After the FIX commits, before the push, run the CHECK BEFORE HAND-IN of <round-1 brief path>
+  again, with <mutation file path r+1>. A round of disputes only skips it.
+Push, rerun the check commands, and
 write a new report to <report path r+1>: one FIX or DISPUTE line per finding, STATUS first line,
 === END === last. A round of disputes only is STATUS: DONE with no new commit. Do not weaken a test to make
 it green.
-[stryker:] Before that report, run the CHECK BEFORE HAND-IN of <round-1 brief path> again, with
-<mutation file path r+1>.
 ```
 
 ## Conflict block — when the PR will not merge
