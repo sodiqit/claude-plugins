@@ -7,7 +7,7 @@ on the same target, and a judge compares the lanes after you finish.
   roster and the changes to the method.
 - **Mode**: `<mode>`.
   - `swarm`: delegate as the lane file says, through [dispatch.md](dispatch.md), with the roster
-    `<roster>`.
+    `<roster>` and the actual model ids of `models` in `<run_dir>/swarm.json`.
   - `plain`: run the method exactly as written, with your own native subagents. Start no Orca worker and
     skip the roster. The run measures the method as its authors made it.
 - **Target**: `<target>`, read-only, `<source_ref>`.

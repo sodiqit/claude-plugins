@@ -55,7 +55,7 @@ particular repository.
   `rejected_findings`; a resumed or rotated session takes it from there. Default: none, and no brief
   carries the line.
 - `--brain <agent>[:<model>][:<effort>]` — the coordinator itself: the Stage 2 session and every successor
-  after a rotation ([Brain launch](#brain-launch)). Default: `claude` on the launcher's own model and effort.
+  after a rotation ([Brain launch](#brain-launch)). Default: `claude:latest`.
 - `--resume` — continue a run from its recorded state; the second stage below always carries it.
 
 **An agent value** (`--evaluator`, `--reviewer`, `--brain`, and the profile's `evaluator` and `reviewer`
@@ -70,21 +70,27 @@ part never carries a version number, because models are always the latest genera
 - a Claude alias (`opus`, `sonnet`, `haiku`, `fable`) — the catalog entry with that id, whose
   `resolvedModel` is the actual id.
 
-The catalog is `orca agent models --agent <agent> --worktree <selector> --json` (`result.models[]`). Resolve
-every value once, at the start of the run (Stage 1, and Stage 2 for a value the profile gives), and record
-it in `state.json` with the actual id in place of the model part (`codex:sol:high` becomes
-`codex:<actual id>:high`); a resumed or rotated session takes it from there and does not resolve again. A
-model id the owner names in the call is passed as written and is not resolved. A value that names no model
-runs on `latest` for `codex`; for `claude` it takes the alias its role states below. An effort left out
-passes no flag, and the agent uses the model's default effort. A model part that does not resolve — no
-default in the catalog, no model of that family, no such alias — is reported, and the run does not start.
-What a worker really ran on is the receipt's `model` and `effort`, as for an executor. Executors, repair,
-deviation and summary workers stay on Claude.
+The catalog is `orca agent models --agent <agent> --worktree <selector> --json` (`result.models[]`). Every
+model part a run uses — the agent values and the role defaults below (`sonnet`, `opus` for Claude
+evaluators and reviewers) — goes through it: a value that names no model is `latest` for `codex`, and for
+`claude` it takes the alias its role states below, `latest` where the role states none. Each unique
+`<agent>:<model part>` is resolved once, and the actual id is written to the `models` line of `state.json`
+(`references/state.md`). The flags, the prompts and the `evaluator`, `reviewer` and `brain` fields keep the
+value as it was given, such as `codex:astra:high`; the actual id goes only into the `--model` of a
+`worker-start` and of the brain launch. A session that starts or resumes a run resolves every model part it
+needs that `models` does not hold yet, an older state included; one already in `models` is not resolved
+again. A model id the owner names in the call, or an explicit id in an older profile, is passed as written
+and not resolved. `orca agent models` failing, or a model part that does not resolve — no default in the
+catalog, no model of that family, no such alias — is reported, and nothing starts. The effort is the one the
+value names, else the one its role states; with neither, no `--effort` is passed and the agent uses the
+model's default. What a worker really ran on is the receipt's `model` and `effort`, as for an executor.
+Executors, repair, deviation and summary workers stay on Claude, on the aliases their steps name
+(`sonnet`, `opus`), which Orca takes as they are.
 
 ### Brain launch
 
-The brain is not an Orca worker: it is an agent CLI in a terminal, so its parts, resolved (An agent value,
-above), go straight to that CLI. A part left out passes no flag. The launch command is:
+The brain is not an Orca worker: it is an agent CLI in a terminal. Its model is the actual id of its value
+(An agent value, above), and an effort the value does not name passes no flag. The launch command is:
 
 - `claude` — `claude --permission-mode bypassPermissions [--model <model>] [--effort <effort>] "<prompt>"`;
 - `codex` — `codex --dangerously-bypass-approvals-and-sandbox [--model <model>] [-c model_reasoning_effort="<effort>"] "<prompt>"`,
@@ -93,7 +99,8 @@ above), go straight to that CLI. A part left out passes no flag. The launch comm
   `/prorab` in the prompt, so Codex runs this installed copy and not one of its own.
 
 `<prompt>` is the coordinator call: `/prorab <spec> [--tickets …] [--parallel n] [--light]
-[--evaluator …] [--reviewer …] [--rejected-findings …] [--brain …] --resume`. A coordinator that waits on
+[--evaluator …] [--reviewer …] [--rejected-findings …] [--brain …] --resume`, the agent values as given,
+never an actual id. A coordinator that waits on
 a prompt nobody answers stops the run, so the permission flag is part of every launch.
 
 ## Step 0 — the Orca guides, before any Orca command
@@ -124,19 +131,21 @@ follow it.
 1. Read the repository facts (next section) and the spec title — enough to name the branch. Check and
    resolve the agent values (`--evaluator`, `--reviewer`, `--brain`; An agent value, above): one that does
    not parse, or a model part that does not resolve in the catalog, is reported now, and nothing is created.
-   The resolved values go into the Stage 2 prompt in place of the ones given. So is a `--rejected-findings`
+   The Stage 2 prompt carries the values as given; Stage 2 records the actual ids. So is a `--rejected-findings`
    path that is not absolute or not a readable file.
 2. Create the feature worktree with the coordinator inside it and stop:
 
    ```text
-   orca worktree create --name <feature branch> --no-parent --setup run --agent claude \
+   orca worktree create --name <feature branch> --no-parent --setup run --agent claude --model <id> \
      --prompt "/prorab <spec> [--tickets …] [--parallel n] [--light] [--evaluator …] [--reviewer …] [--rejected-findings …] --resume" \
      --comment "prorab: planning" --json
    orca worktree set --worktree branch:<feature branch> --display-name "<spec title>" --json
    ```
 
-   With `--brain`, `worktree create --agent` cannot take its model or effort, so the coordinator starts in
-   a terminal of its own ([Brain launch](#brain-launch)):
+   Without `--brain` the coordinator is `claude:latest`: `--model` above is the actual id of `latest` from
+   the Claude catalog. With `--brain`, the coordinator starts in a terminal of its own
+   ([Brain launch](#brain-launch)): `worktree create --agent` takes `--model` and `--effort`, but not the
+   permission flag of every brain launch or the Codex prompt that points at this installed skill:
 
    ```text
    orca worktree create --name <feature branch> --no-parent --setup run \
@@ -566,7 +575,7 @@ without a rotation.
 
    ```text
    orca orchestration worker-start --spec-file <eval brief path> --task-title "<nn> eval r<round>" \
-     --worktree id:<child wt> --agent <claude|codex> [--model <id> --effort <level>] --json
+     --worktree id:<child wt> --agent <claude|codex> --model <actual id> [--effort <level>] --json
    ```
 
    Record the receipt in the ticket's `eval` (`references/state.md`), with `next_check` for a Codex
@@ -815,12 +824,12 @@ Record each finished step in `final` of `state.json`.
    ```text
    orca orchestration worker-start --spec-file <review brief path of the axis> \
      --task-title "<final | batch <id>> review: <spec | standards | architecture>" \
-     --worktree current --agent <claude|codex> [--model <id> --effort <level>] --json
+     --worktree current --agent <claude|codex> --model <actual id> [--effort <level>] --json
    ```
 
    For `claude` the default pair is `opus` at `medium`, and a part that the value names replaces it. For
-   `codex` pass only what the value gives (An agent value, above): with neither part it runs on the model
-   and the effort of the owner's Codex config, and a Claude model name means nothing to it. The brief is the
+   `codex` pass the actual id of its model part (`latest` when it names none) and the effort it names
+   (An agent value, above); a Claude alias means nothing to it. The brief is the
    same text for both. `code-review` and `architecture-review` ship beside this skill; an agent that
    cannot load one (Codex) reads `${CLAUDE_SKILL_DIR}/../<skill>/SKILL.md` and follows it, with
    CLAUDE_SKILL_DIR set to `${CLAUDE_SKILL_DIR}/../<skill>` in every shell that runs one of its scripts. When
@@ -1025,7 +1034,7 @@ so far is in `state.json`. Never rotate while a worker develops, repairs, evalua
 between a verdict and its transition: the result would come back to a session that is gone.
 
 **A rotation is a handoff through `state.json` alone.** The successor is a new coordinator session in the
-same feature worktree: no new worktree, no new branch, no new Orca run. It gets the same call as you got and
+same feature worktree: no new worktree, no new branch, no new Orca run. It gets the same call as you got — the agent values as given, never an actual id — and
 nothing else — no summary, no message, no word of yours in its prompt. What it needs and the state lacks, it
 does not have. So:
 

@@ -27,11 +27,17 @@ everyone, and the judge must compare rather than average.
 ```
 
 - `<question>` — what the panel answers. It may point at files, a diff or a URL to read.
-- `--panel` — 2–5 members, each `agent[:model[:effort]]`. Default: `claude:opus:high,codex,grok`.
+- `--panel` — 2–5 members, each `agent[:model[:effort]]`. Default: `claude:opus:high,codex:latest,grok`.
   Different vendors beat different sizes of one vendor; the same agent twice is allowed only with
   different models. `model` and `effort` work for the agents `orca orchestration worker-start --help`
   lists as supporting them (Claude and Codex among them); every other agent runs on the model from its
-  own config, so give it no model.
+  own config, so give it no model. For Claude and Codex the model part never carries a version number:
+  it is `latest` (the `isDefault: true` model), a Codex family name (`sol`, `astra`, `luna`, `terra`: the
+  highest `gpt-<version>-<family>`) or a Claude alias (`opus`, `sonnet`, `haiku`, `fable`: its
+  `resolvedModel`), resolved once before the first start in `orca agent models --agent <agent>
+  --worktree current --json` (`result.models[]`). A Claude or Codex member that names no model is
+  `latest`. A model id the user names in the call is passed as written. `orca agent models` failing, or a
+  model part that does not resolve, is reported, and no member starts.
 - `--judge` — `self` (default): you compare and write the final answer. `<agent>`: a fresh worker
   writes the comparison and you write the final answer from it. Take a separate judge when you already
   hold a strong opinion from the conversation, or when the reports are too long for your context.
@@ -133,7 +139,7 @@ worktree (they only read):
 ```text
 orca orchestration run-create --objective "fusion: <question, one line>" --json
 orca orchestration worker-start --spec-file <member brief path> --task-title "fusion · <member>" \
-  --worktree current --agent <agent> [--model <id> --effort <level>] --json
+  --worktree current --agent <agent> [--model <actual id> [--effort <level>]] --json
 ```
 
 Record each member's dispatch id (`result.dispatchId`) from the receipt. A receipt with `ok: false`, or

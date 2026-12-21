@@ -29,7 +29,8 @@ Dispatch reports it and it passes the report check.
 {
   "spec": "<path or URL>", "tickets_source": "<dir | issue url>",
   "feature_branch": "<name>", "feature_worktree": "<absolute path>", "feature_worktree_id": "<repoId>::<path>",
-  "base_branch": "main", "run_id": "<orca run id>", "single": false, "parallel": 2, "mode": "full|light", "evaluator": "<agent>[:<model>][:<effort>]", "reviewer": "<agent>[:<model>][:<effort>]", "brain": "<agent>[:<model>][:<effort>]", "rejected_findings": "<absolute path | null>", "run_dir": "<absolute path>",
+  "base_branch": "main", "run_id": "<orca run id>", "single": false, "parallel": 2, "mode": "full|light", "evaluator": "<agent>[:<model>][:<effort>]", "reviewer": "<agent>[:<model>][:<effort>]", "brain": "<agent>[:<model>][:<effort>]",
+  "models": { "<agent>:<model part>": "<actual id>" }, "rejected_findings": "<absolute path | null>", "run_dir": "<absolute path>",
   "status": "running|blocked|delivered|merged", "started_at": "<ISO 8601>", "finished_at": null,
   "phase": "batches|final-gate|delivery|cleanup",
   "repo": { "gate": "<command>", "full_gate": "<command or same>", "naming": "<rule>", "commit": "<rule>",
@@ -74,12 +75,16 @@ Dispatch reports it and it passes the report check.
 }
 ```
 
-`evaluator`, `reviewer` and `brain` hold the agent values resolved at the start of the run: the actual
-model id from the Orca catalog in place of `latest`, a family name or an alias (`claude` when a flag was
-absent); how a value becomes `worker-start` flags, or the coordinator's launch command for `brain`, is in
-`SKILL.md`. A state written before a flag existed lacks its field: read it as `claude`. A `--brain` in the
-call of a resumed session that differs from the recorded one is resolved and replaces it from the next
-rotation on.
+`evaluator`, `reviewer` and `brain` hold the agent values as given, such as `codex:astra:high`, never an
+actual id. Each takes the call's flag first, then the profile's slot (`evaluator`, `reviewer`), then the
+default: `claude` for `evaluator` and `reviewer`, `claude:latest` for `brain`. `models` is the one line with
+actual ids: each unique `<agent>:<model part>` the run uses (`codex:astra`, `codex:latest`, `claude:sonnet`)
+mapped to the id the Orca catalog resolved it to. How a value becomes `worker-start` flags, or the
+coordinator's launch command for `brain`, is in `SKILL.md` (An agent value). A state written before a field
+existed lacks it: an agent value reads as its profile slot, then its default; a missing `models`, or a model
+part it does not hold, is resolved by the session that resumes the run and added. A `--brain` in the call of
+a resumed session that differs from the recorded one replaces it from the next rotation on, resolved the
+same way.
 `rejected_findings` is the `--rejected-findings` path as given, `null` without the flag; a state that lacks
 the field reads as `null`. A path in the call of a resumed session replaces the recorded one.
 

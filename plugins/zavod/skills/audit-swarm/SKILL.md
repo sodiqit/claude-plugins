@@ -55,7 +55,9 @@ Take the `planned` scopes in priority order. Keep at most 2 scope runs active at
    `--target <dir> --repo <name>`). It creates the next `run-<N>/` and prints `run_dir`. Set the scope's
    `run_dir` and `status: running` in `plan.json`.
 2. Copy `<audit_dir>/project.md` to `<run_dir>/project.md`. Write `<run_dir>/swarm.json`: the arguments, the
-   scope paths, the lanes, each lane's roster and the judge.
+   scope paths, the lanes, each lane's roster, the judge, and `models`: the one catalog snapshot of every
+   model the run uses ([dispatch.md](references/dispatch.md), Models). If the snapshot fails, the scope
+   stops here, and nothing of it starts.
 3. **Lanes.** For each lane, create `<run_dir>/lanes/<lane>/` with `briefs/`, `agents/`, `results/`,
    `transcripts/`. Start its lead through [dispatch.md](references/dispatch.md), with `<dir>` = `<run_dir>`,
    id `lead-<lane>`, model `opus` unless the lane file names another, brief
