@@ -1,21 +1,38 @@
 # Dispatch protocol
 
 Every agent of a swarm run that is not a native subagent is an Orca worker started this way. The lane lead
-and the coordinator both use it. `<dir>` is the directory that owns the worker: the lane directory for a
+and the coordinator both use it. The model of every start is an actual id from the `models` snapshot of
+`<run_dir>/swarm.json`, which the coordinator takes once before the first start (below); a lead uses those ids
+as they are and never queries the catalog itself. `<dir>` is the directory that owns the worker: the lane directory for a
 lane worker, the run directory for a lead or the judge.
 
 ## Models
 
-| Short   | `--agent` | `--model`         | `--effort` |
-| ------- | --------- | ----------------- | ---------- |
-| `opus`  | `claude`  | `claude-opus-5-5` | `high`     |
-| `fable` | `claude`  | `claude-fable-5-2`| `xhigh`    |
-| `sol`   | `codex`   | `gpt-6.2-sol`     | `high`     |
-| `astra` | `codex`   | `gpt-6.2-astra`   | `high`     |
+| Short   | `--agent` | model    | `--effort` |
+| ------- | --------- | -------- | ---------- |
+| `opus`  | `claude`  | `opus`   | `high`     |
+| `fable` | `claude`  | `fable`  | `xhigh`    |
+| `sol`   | `codex`   | `sol`    | `high`     |
+| `astra` | `codex`   | `astra`  | `high`     |
 
-A roster value is a short name or `<agent>:<model>:<effort>`. Before the first start, check that each Codex
-model is in `codex debug models`. Replace a missing one with the newest model of the same line and record the
-change in `<dir>/NOTES.md`.
+A roster value is a short name or `<agent>:<model>:<effort>`. The model part never carries a version
+number, because models are always the latest generation: it is `latest`, a Codex family name (`sol`, `astra`,
+`luna`, `terra`) or a Claude alias (`opus`, `fable`, `sonnet`, `haiku`). Before the first start of a run, the
+coordinator takes one snapshot: for each agent in the rosters, the judge and the leads it runs
+`orca agent models --agent <agent> --worktree path:<workspace> --json` once (`result.models[]`), resolves
+every model part the run uses, and writes the result into `swarm.json` as `models`, a map from the short name
+or `<agent>:<model part>` to the actual id:
+
+- `latest` — the model with `isDefault: true`;
+- a Codex family name — of the ids `gpt-<version>-<family>`, the one with the highest version, compared
+  number by number;
+- a Claude alias — the entry with that id; its `resolvedModel` is the actual id.
+
+Every start passes the actual id from `models` as `--model` and records it in the dispatch log. A model id
+the owner names in the call is passed as written. `orca agent models` failing, or a model part that does not
+resolve, stops the run before any start: report it to the owner, start nothing, and do not fall back to
+another model. A lead that finds a roster model missing from `models` reports it to the coordinator and
+starts nothing for it.
 
 ## Steps for one worker
 
