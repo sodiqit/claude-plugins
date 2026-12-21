@@ -74,10 +74,12 @@ Dispatch reports it and it passes the report check.
 }
 ```
 
-`evaluator`, `reviewer` and `brain` hold the agent values as the flags gave them (`claude` when a flag was
+`evaluator`, `reviewer` and `brain` hold the agent values resolved at the start of the run: the actual
+model id from the Orca catalog in place of `latest`, a family name or an alias (`claude` when a flag was
 absent); how a value becomes `worker-start` flags, or the coordinator's launch command for `brain`, is in
 `SKILL.md`. A state written before a flag existed lacks its field: read it as `claude`. A `--brain` in the
-call of a resumed session that differs from the recorded one replaces it from the next rotation on.
+call of a resumed session that differs from the recorded one is resolved and replaces it from the next
+rotation on.
 `rejected_findings` is the `--rejected-findings` path as given, `null` without the flag; a state that lacks
 the field reads as `null`. A path in the call of a resumed session replaces the recorded one.
 

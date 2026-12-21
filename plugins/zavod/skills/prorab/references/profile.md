@@ -91,6 +91,7 @@ inputs, what is a pass; omit the section when there are none>
   `bin/`, then the checkout), and `PM_DATA_DIR` gives `data`. Record both in `repo.artifacts`; a kit not found is
   `null`, and the PR goes without artifacts (`SKILL.md`, PR artifacts).
 - `evaluator` and `reviewer` apply when the call gives no `--evaluator` or `--reviewer`. A flag of the
-  call wins. Record the value that applies in `state.json`, as for a flag.
+  call wins. The model part is `latest`, a Codex family name or a Claude alias, never a version number;
+  record the value that applies in `state.json`, resolved as for a flag (`SKILL.md`, An agent value).
 - A profile that contradicts the rules loses: the rules are canonical, the profile is their digest, and
   the mismatch is reported to the owner as a finding against the profile.

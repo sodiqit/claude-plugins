@@ -6,16 +6,26 @@ lane worker, the run directory for a lead or the judge.
 
 ## Models
 
-| Short   | `--agent` | `--model`         | `--effort` |
-| ------- | --------- | ----------------- | ---------- |
-| `opus`  | `claude`  | `claude-opus-5-5` | `high`     |
-| `fable` | `claude`  | `claude-fable-5-2`| `xhigh`    |
-| `sol`   | `codex`   | `gpt-6.2-sol`     | `high`     |
-| `astra` | `codex`   | `gpt-6.2-astra`   | `high`     |
+| Short   | `--agent` | model    | `--effort` |
+| ------- | --------- | -------- | ---------- |
+| `opus`  | `claude`  | `opus`   | `high`     |
+| `fable` | `claude`  | `fable`  | `xhigh`    |
+| `sol`   | `codex`   | `sol`    | `high`     |
+| `astra` | `codex`   | `astra`  | `high`     |
 
-A roster value is a short name or `<agent>:<model>:<effort>`. Before the first start, check that each Codex
-model is in `codex debug models`. Replace a missing one with the newest model of the same line and record the
-change in `<dir>/NOTES.md`.
+A roster value is a short name or `<agent>:<model>:<effort>`. The model part never carries a version
+number, because models are always the latest generation: it is `latest`, a Codex family name (`sol`, `astra`,
+`luna`, `terra`) or a Claude alias (`opus`, `fable`, `sonnet`, `haiku`). Before the first start, resolve each
+one in the agent's catalog, `orca agent models --agent <agent> --worktree path:<workspace> --json`
+(`result.models[]`):
+
+- `latest` — the model with `isDefault: true`;
+- a Codex family name — of the ids `gpt-<version>-<family>`, the one with the highest version, compared
+  number by number;
+- a Claude alias — the entry with that id; its `resolvedModel` is the actual id.
+
+Pass the actual id as `--model` and record it in the dispatch log. A model id the owner names in the call is
+passed as written. A model part that does not resolve is reported to the owner before any start.
 
 ## Steps for one worker
 

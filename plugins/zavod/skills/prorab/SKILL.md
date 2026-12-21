@@ -58,23 +58,33 @@ particular repository.
   after a rotation ([Brain launch](#brain-launch)). Default: `claude` on the launcher's own model and effort.
 - `--resume` — continue a run from its recorded state; the second stage below always carries it.
 
-**An agent value** (`--evaluator`, `--reviewer`, `--brain`) is `<agent>[:<model>][:<effort>]`: `codex`, `codex:high`,
-`codex:<model>`, `codex:<model>:xhigh`, `claude:opus:high`. The model id is the one the owner names, or the
-top-level `model` of `~/.codex/config.toml` when the owner names none. The agent is `claude` or `codex`. The
-last part is the effort when it is one of `minimal`, `low`, `medium`, `high`, `xhigh`, `max`; any other part
-is the model, an id of that agent, passed to Orca as written. Both are optional. A part that is left out
-takes the default: for `claude` the one its role states below; for `codex` the one in the owner's Codex
-config, and then its flag is not passed at all. One exception: Orca takes `--effort` only together with
-`--model`, so an effort with no model gets the model filled in — the role's default for `claude`, the
-top-level `model` of the Codex config (`~/.codex/config.toml`) for `codex`. What a worker really ran on is
-the receipt's `model` and `effort`, as for an executor. Executors, repair, deviation and summary workers stay
-on Claude. The values are recorded in `state.json` as given (`evaluator`, `reviewer`, `brain`); a resumed or
-rotated session takes them from there.
+**An agent value** (`--evaluator`, `--reviewer`, `--brain`, and the profile's `evaluator` and `reviewer`
+slots) is `<agent>[:<model>][:<effort>]`: `codex`, `codex:high`, `codex:sol`, `codex:latest:xhigh`,
+`claude:opus:high`. The agent is `claude` or `codex`. The last part is the effort when it is one of
+`minimal`, `low`, `medium`, `high`, `xhigh`, `max`; any other part is the model. Both are optional. The model
+part never carries a version number, because models are always the latest generation:
+
+- `latest` — the model with `isDefault: true` in the agent's catalog;
+- a Codex family name (`sol`, `astra`, `luna`, `terra`) — the newest model of that family in the catalog: of
+  the ids `gpt-<version>-<family>`, the one with the highest version, compared number by number;
+- a Claude alias (`opus`, `sonnet`, `haiku`, `fable`) — the catalog entry with that id, whose
+  `resolvedModel` is the actual id.
+
+The catalog is `orca agent models --agent <agent> --worktree <selector> --json` (`result.models[]`). Resolve
+every value once, at the start of the run (Stage 1, and Stage 2 for a value the profile gives), and record
+it in `state.json` with the actual id in place of the model part (`codex:sol:high` becomes
+`codex:<actual id>:high`); a resumed or rotated session takes it from there and does not resolve again. A
+model id the owner names in the call is passed as written and is not resolved. A value that names no model
+runs on `latest` for `codex`; for `claude` it takes the alias its role states below. An effort left out
+passes no flag, and the agent uses the model's default effort. A model part that does not resolve — no
+default in the catalog, no model of that family, no such alias — is reported, and the run does not start.
+What a worker really ran on is the receipt's `model` and `effort`, as for an executor. Executors, repair,
+deviation and summary workers stay on Claude.
 
 ### Brain launch
 
-The brain is not an Orca worker: it is an agent CLI in a terminal, so its parts go straight to that CLI and
-the Orca rule on `--effort` does not apply. A part left out passes no flag. The launch command is:
+The brain is not an Orca worker: it is an agent CLI in a terminal, so its parts, resolved (An agent value,
+above), go straight to that CLI. A part left out passes no flag. The launch command is:
 
 - `claude` — `claude --permission-mode bypassPermissions [--model <model>] [--effort <effort>] "<prompt>"`;
 - `codex` — `codex --dangerously-bypass-approvals-and-sandbox [--model <model>] [-c model_reasoning_effort="<effort>"] "<prompt>"`,
@@ -111,9 +121,10 @@ follow it.
 
 **Stage 1, in the hub** (the primary checkout, usually `main`): the hub is read-only. Do exactly this:
 
-1. Read the repository facts (next section) and the spec title — enough to name the branch. Check the
-   agent values (`--evaluator`, `--reviewer`, `--brain`): one that does not parse, or a Codex effort with no model in
-   the Codex config to go with it, is reported now, and nothing is created. So is a `--rejected-findings`
+1. Read the repository facts (next section) and the spec title — enough to name the branch. Check and
+   resolve the agent values (`--evaluator`, `--reviewer`, `--brain`; An agent value, above): one that does
+   not parse, or a model part that does not resolve in the catalog, is reported now, and nothing is created.
+   The resolved values go into the Stage 2 prompt in place of the ones given. So is a `--rejected-findings`
    path that is not absolute or not a readable file.
 2. Create the feature worktree with the coordinator inside it and stop:
 
@@ -564,8 +575,8 @@ without a rotation.
 
    For `claude` the depth gives the pair: `sonnet` at `medium`; `opus` at `high` only at `mandatory` depth.
    A model or an effort that the value names replaces that part for every evaluator of the run, at any
-   depth. For `codex` pass only what the value gives (An agent value, above): the depth then decides how
-   wide the pass is, not the model.
+   depth. For `codex` pass the resolved model and the effort the value gives (An agent value, above): the
+   depth then decides how wide the pass is, not the model.
 
    It judges the PR diff (`gh pr diff <n>`) against the ticket's guarantee **with the repository's own
    testing rule as the yardstick** (the rule file the profile's area map names for `touches`; none named —
