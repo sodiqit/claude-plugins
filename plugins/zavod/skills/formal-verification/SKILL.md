@@ -9,7 +9,7 @@ Try to break one rule, and report exactly what the attempt established.
 
 1. **Fix the rule.** Take the rule and the expected results from the user or the spec: the code is what you are checking. Keep every part of the rule. Given only an area, or nothing, pick the failure that would cost the most. A suspicion about another rule gets one line in the answer.
 
-2. **Decide whether it is needed.** When a safeguard already settles the risky step, such as a row lock or a unique constraint, two or three ordinary tests that exercise it are the whole check. If they pass, answer. An existing test counts only for the part of the rule that it asserts.
+2. **Decide whether it is needed.** When a safeguard such as a row lock or a unique constraint already covers every part of the rule, two or three ordinary tests that exercise it are the whole check. If they pass, answer. An existing test counts only for the part of the rule that it asserts.
 
 3. **Search for a break.** Start with ordinary requests, including two that share a key but differ otherwise. Then overlap them, then add faults.
    - Take the model and the expected values from the spec; read the source only for which steps happen and in what order. A model translated from the code repeats its errors, and comparing the two then agrees.
@@ -20,7 +20,7 @@ Try to break one rule, and report exactly what the attempt established.
 
 5. **Confirm on the real thing.** A break is confirmed only on the real code, or on the real external contract or sandbox. With a design alone, call it a break in the design. A run that ends well refutes nothing until you show that the fault took effect.
 
-6. **Leave the project clean.** The model and scripts stay in a scratch directory outside it. A scratch copy of a repository leaves out its `.git` file: a package install in the copy can rewrite the git config of the shared repository.
+6. **Leave the project clean.** What stays is an ordinary test for each confirmed break, red until the fix lands. If the project's rules forbid that test, or it waits for a decision, it goes into the answer. The model and scripts stay in a scratch directory outside it. A scratch copy of a repository leaves out its `.git` file: a package install in the copy can rewrite the git config of the shared repository.
 
 ## Answer
 
