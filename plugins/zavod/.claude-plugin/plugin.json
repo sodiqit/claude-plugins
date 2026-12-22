@@ -23,6 +23,7 @@
     "./skills/prorab",
     "./skills/code-review",
     "./skills/architecture-review",
+    "./skills/formal-verification",
     "./skills/write-spec",
     "./skills/write-tickets",
     "./skills/interactive-diagram",
