@@ -21,10 +21,10 @@ One call checks one rule. A suspicion that falls under this rule belongs to the 
 
 ## 2. Decide whether a check is needed
 
-Argue from the code or the design, step by step, that the rule holds. The step that hangs on an order, an amount or another system is the target of the check.
+Argue from the code or the design that the rule holds on all three paths of step 4. A step that hangs on an order, an input, a size or another system is the target of the check.
 
 - **No step hangs**: give the argument, call it informal, and stop.
-- **A few ordinary tests cover every case that matters**: run them, in scratch if the repository is read-only, or say that they were not run. If they pass, stop. If one fails, take that break to step 6.
+- **A few ordinary tests settle every such step**: run them, in scratch if the repository is read-only, or say that they were not run. If they pass, stop. If one fails, take that break to step 6.
 
 ## 3. Choose the method by the question
 
@@ -35,7 +35,7 @@ Argue from the code or the design, step by step, that the rule holds. The step t
 | a size with no bound: any number of recipients, steps, participants | a proof by induction, checked by a prover or a solver |
 | the behavior of a system you do not own | a live probe in its sandbox; a mock only repeats your belief. With no probe permitted, check your side and report the documented behavior as unverified |
 
-A short exhaustive search in the project's language often settles the question. Say why the domain you choose is enough. For orders, start with the smallest setting in which the actors can collide, and enlarge it while a larger one could behave differently. For amounts, work out from the formula where the answer changes (a rounding tie, a limit, zero, the maximum) and include those values; random values usually miss them. Give every search a hard limit of about a minute, stop when the domain is covered or the limit is reached, and count only the searches that finished.
+A short exhaustive search in the project's language often suffices. Say why your domain is enough. For orders, start with the smallest setting in which the actors can collide, and enlarge it while a larger one could behave differently. For amounts, work out from the formula where the answer changes (a rounding tie, a limit, zero, the maximum) and include those values; random ones usually miss them. Give every search a hard limit of about a minute, stop when the domain is covered or the limit is reached, and count only finished searches.
 
 **Amounts in any order** (partial refunds, each with its own rounding) are checked together when that is feasible: every order, with amounts on both sides of every condition. When you split the check, show how each real amount maps to a modeled case that meets the same guards, allows the same interleavings and has the same effect on the rule, and state the gap that remains. Rounding, overflow and precision are checked on the real function, or on the spec's formula with exact numbers, never on a model with small ones.
 
@@ -43,7 +43,7 @@ A short exhaustive search in the project's language often settles the question. 
 
 Each step of a model points to a line of code, or to a decision in the spec. A step ends where others can run: an await, a commit, an external call.
 
-Cover the paths in this order:
+Cover three paths, in order:
 
 1. **No faults, one after another**: ordinary requests from two callers, where the second shares an identity with the first (the same key, id or name) and differs in everything else.
 2. **No faults, overlapping**: the same requests in every order.
