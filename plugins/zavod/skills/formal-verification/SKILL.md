@@ -9,15 +9,14 @@ Try to break one rule, and report exactly what the attempt established.
 
 ## 1. Fix the rule
 
-Write the rule in one sentence about an outcome that somebody would notice: money, rows, messages, access. "A seat is never sold to two people" is a rule; "a sale runs only when the seat is free" repeats a guard and passes together with the bug.
+Write the rule in one sentence about an outcome that somebody would notice. "A seat is never sold to two people" is a rule; "a sale runs only when the seat is free" repeats a guard and passes together with the bug.
 
 - **A rule is given**: keep every part of it. "Sent exactly once" also forbids losing the message. If you check only a part, report that part as the rule.
-- **An area is given**: find the most expensive failure there that the present tests do not reach.
-- **Nothing is given**: pick the most dangerous place, and say why it beat the runner-up.
+- **An area is given, or nothing**: find the most expensive failure that the present tests do not reach, and say why it beat the runner-up.
 
 Name what the rule rests on: the user's words, the spec, the docs, a past fix. The expected result comes from there, never from the code under test or its helpers. Ask the user only when two results are both defensible (who gets the rounding cent); when nobody can answer, state your assumption. From here the rule changes only on evidence of the same kind, and the answer says so.
 
-One call checks one rule. A suspicion that falls under this rule belongs to the check: replay it, or report it as unresolved under the verdict. Only a suspicion about another rule is "other", and gets one line.
+One call checks one rule. A suspicion that falls under this rule belongs to the check: replay it, or report it under the verdict as unfinished. Only a suspicion about another rule is "other", and gets one line.
 
 ## 2. Decide whether a check is needed
 
@@ -35,9 +34,9 @@ Argue from the code or the design that the rule holds on all three paths of step
 | a size with no bound: any number of recipients, steps, participants | a proof by induction, checked by a prover or a solver |
 | the behavior of a system you do not own | a live probe in its sandbox; a mock only repeats your belief. With no probe permitted, check your side and report the documented behavior as unverified |
 
-A short exhaustive search in the project's language often suffices. Say why your domain is enough. For orders, start with the smallest setting in which the actors can collide, and enlarge it while a larger one could behave differently. For amounts, work out from the formula where the answer changes (a rounding tie, a limit, zero, the maximum) and include those values; random ones usually miss them. Give every search a hard limit of about a minute, stop when the domain is covered or the limit is reached, and count only finished searches.
+A short exhaustive search in the project's language often suffices. Say why your domain is enough. For orders, start with the smallest setting in which the actors can collide, and enlarge it while a larger one could behave differently. For amounts, work out from the formula where the answer changes (a rounding tie, a limit, zero, the maximum) and include those values; random ones usually miss them. Give every search a hard limit of about a minute, and count only finished searches.
 
-**Amounts in any order** (partial refunds, each with its own rounding) are checked together when that is feasible: every order, with amounts on both sides of every condition. When you split the check, show how each real amount maps to a modeled case that meets the same guards, allows the same interleavings and has the same effect on the rule, and state the gap that remains. Rounding, overflow and precision are checked on the real function, or on the spec's formula with exact numbers, never on a model with small ones.
+**Amounts in any order** are checked together when that is feasible: every order, with amounts on both sides of every condition. When you split the check, show how each real amount maps to a modeled case that meets the same guards, allows the same interleavings and has the same effect on the rule, and state the gap that remains. Rounding, overflow and precision are checked on the real function, or with exact numbers on the spec's formula.
 
 ## 4. Take every step from the source
 
@@ -53,29 +52,32 @@ When both a model and code exist, run a few sequences through both in the same o
 
 ## 5. Break it on purpose
 
-A pass counts only after the same check has failed. In a scratch copy or in the model, cause a known violation and see the check fail for that reason; for a probe, leave out your own protection, such as the idempotency key. If a second safeguard prevents the violation, disable that one too. If the violation happens and the check still passes, the check is blind: repair it. Also see that the paths of step 4 were reached.
+A pass counts only after the same check has failed. In a scratch copy or the model, cause a known violation and see the check fail for that reason; for a probe, leave out your own protection, such as the idempotency key. If a second safeguard prevents the violation, disable that one too. If the violation happens and the check still passes, repair the check. See that the paths of step 4 were reached.
 
 ## 6. Repeat each break on the real code
 
-A counterexample is a suspicion until the real code shows the same wrong outcome. Replay it from a reachable state, through an entry point a caller can use, forcing the same order and faults; a normal run that ends well refutes nothing. Isolate replays from each other (own database, queue, ports), and let each take as long as the system's own timers need. Correct the model only where you can show the line it gets wrong. With a spec alone, walk the trace through its decisions: the break is then in the design.
+A counterexample is a suspicion until the real code shows the same wrong outcome. Replay it from a reachable state, through an entry point a caller can use, forcing the same order and faults. A run that ends well refutes nothing until you show that the order was forced, and that the fault took effect at the intended step and lasted as long as it had to. Isolate replays from each other (own database, queue, ports), and give each the time the system's timers need. Correct the model only where you can show the line it gets wrong. With a spec alone, walk the trace through its decisions: the break is then in the design.
 
-If the answer recommends a fix, put it through the same check and say what that established; a fix that you only mention is called unchecked.
+Put the fix you recommend through the same check; call any other fix unchecked.
 
 ## 7. Leave tests, throw the model away
 
-What stays in the project is an ordinary test per confirmed break, red until the fix lands, and the answer says so. A break that comes from another system is tested against a stand-in that repeats what the probe saw. The project's test rules win: when they do not allow the test, when it needs a decision that the owner has not made, in a review, or with a spec alone, the test goes into the answer and the repository stays unchanged. The model and the scripts live in a scratch directory outside the repository.
+What stays in the project is an ordinary test per confirmed break, red until the fix lands, and the answer says so. A break that comes from another system is tested against a stand-in that repeats what the probe saw. The project's test rules win: when they do not allow the test, when it waits for the owner's decision, in a review, or with a spec alone, the test goes into the report and the repository stays unchanged. The model and scripts live in a scratch directory outside the repository.
 
 ## Answer
 
-Lead with the verdict. When parts of the check ended differently, give each its own:
+Write for the owner, in about 500 words even with several causes:
 
-- **Breaks**: repeated on the real code, or found in the design when there is no code.
-- **Proved** under the listed assumptions, including that the model matches the code or the design.
-- **Searched completely** within the stated domain: actors, events, values. Hand-picked values stand for the whole range only with an argument that the rest behave the same; without it, the verdict names those values.
-- **No break in samples, tests or probes**: which ones, when and where; the rest is unknown.
-- **Argued informally**: reasoning without a check.
-- **Unfinished**: what is missing: a search that hit the limit, a probe that was not permitted, a trace or suspicion that was not replayed.
+1. **The verdict.** Parts of the check that ended differently get one line each:
+   - **Breaks**: repeated on the real code, or found in the design.
+   - **Proved** under the listed assumptions, including that the model matches the code or the design.
+   - **Searched completely** within a domain you name in a few words. Name hand-picked values, unless you can argue that the rest behave the same.
+   - **No break in samples, tests or probes**: which ones, when and where; the rest is unknown.
+   - **Argued informally**, without a check.
+   - **Unfinished**: a search that hit the limit, a probe not permitted, a trace or suspicion not replayed.
+2. **The rule**, and what it rests on.
+3. **The breaks**, grouped by cause, the worst first. Each cause gets its shortest trace in numbered steps, its likelihood in ordinary operation, and any fault you injected by hand.
+4. **The recommended fix**, what its check established, and the decision it needs.
+5. **What was not checked**, and the other suspicions.
 
-Then give the rule and what it rests on; the breaks; how each passing check failed when broken on purpose; what was not checked; and the other suspicions.
-
-Group the breaks by cause, the worst first: traces with one cause are one break. Give each as numbered steps with the wrong outcome, how likely it is in ordinary operation, and which fault you injected by hand.
+The rest goes into a report file beside the scratch material, linked from the answer: search bounds, state counts, how each passing check failed when broken on purpose, further traces, test code. If the caller names one file for the answer, it starts with the short answer, and the rest follows under a heading.
