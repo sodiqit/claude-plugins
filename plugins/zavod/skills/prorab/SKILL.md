@@ -600,7 +600,7 @@ without a rotation.
    boundaries the testing rule names (zero, one, maximum, around a threshold) where they exist; what the
    budget leaves is the evaluator's own — anything the diff makes it suspect, a mutation of a throwaway copy
    included. The search is not narrowed, the verdict is: whatever it finds is reported, and only a
-   **reproduced** or **proven architecture** finding costs a round. The evaluator calls the
+   **reproduced**, **proven architecture** or **unclear code** finding costs a round. The evaluator calls the
    Skill tool with "architecture-review" itself, in Change mode, at every depth that has an evaluator, re-probe
    included: one short pass beside the probes, which stay the main work. Its depth is the profile's area-map `Evaluator` column, and the
    brief states it:
@@ -619,8 +619,9 @@ without a rotation.
    green with it in place, and the harm; a harm that an accepted risk names is no finding; for an architecture smell, a row marked `BLOCKER [architecture]` with
    `GRAPH` (the lint or dependency-cruiser output plus the confirmed source lines, or the `file:line` of each access),
    `RULE` (the layer-map line and its source), `COST` (the everyday change that now touches more than one
-   module) and `SUGGESTED STRUCTURE` (the fields are in the evaluator brief). The three proofs are equal: a
-   complete architecture blocker on a green gate costs a round like a reproduction. You count the fields
+   module) and `SUGGESTED STRUCTURE` (the fields are in the evaluator brief); for unclear code, a row marked
+   `BLOCKER [unclear]` with `WHERE`, `WHY` and `PLAIN`. The proofs are equal: a complete architecture or
+   unclear-code blocker on a green gate costs a round like a reproduction. You count the fields
    and judge nothing else: a `BLOCKER` with a field missing is read as a `GAP`.
 
    **Lint rules never grow in a round.** No finding, brief or repair adds or changes a lint rule, a type
@@ -687,7 +688,7 @@ without a rotation.
    | ----- | ----------------------------- | --------------------------------------------------------------- |
    | red   | any                           | rework — the objective layer outranks the verdict               |
    | green | `BLOCKER`                     | rework                                                          |
-   | green | `BLOCKER [architecture]` only | rework, the same as any `BLOCKER`                               |
+   | green | `BLOCKER [<class>]` only      | rework, the same as any `BLOCKER`                               |
    | green | `BLOCKER` missing a field     | read as `GAPS`                                                  |
    | green | `BLOCKER` beyond the method   | supersede the method (below), then one rework                   |
    | green | `GAPS`                        | accept; the gaps go into the report, not into a round           |
@@ -714,8 +715,8 @@ without a rotation.
 7. **Rework** — findings verbatim into the next brief, `rounds` grows, the round has its own brief and
    report path. The brief names the findings, the guarantee and the seams, and nothing on how to fix: the
    way to close a finding is the executor's, and a fix you design is a method nobody evaluated. An
-   architecture finding goes with its `SUGGESTED STRUCTURE` verbatim: it is the evaluator's diagnosis of
-   who owns what, and the executor may remove the smell another way. The
+   architecture finding goes with its `SUGGESTED STRUCTURE` verbatim, an unclear-code finding with its
+   `PLAIN`: it is the evaluator's diagnosis, and the executor may remove the smell another way. The
    executor answers each `BLOCKER` with `FIX` — a separate commit pushed to the same PR —
    or `DISPUTE` with evidence: the finding's own commands rerun on a clean copy with a different output,
    another check that already goes red on it, or a fact against its "ordinary change". It can run the
@@ -734,7 +735,9 @@ without a rotation.
    worker with the handoff block, as round 3 does. Round 3 is a **fresh** worker with the full brief plus
    the handoff block, and the old one is released. Findings that
    repeat the previous round's in substance are "beyond the method" (transition table), not a fourth try of
-   the same. Otherwise `blocked` after round 3; rework blocks only on an unfixed `BLOCKER` or a red gate.
+   the same. Otherwise `blocked` after round 3; rework blocks only on an unfixed `BLOCKER` or a red gate, and
+   never on unclear code alone: that is accepted and goes into the report with its `PLAIN`, because the owner
+   settles a name in a minute.
 8. **Accept** — with the PR's CI green when it has one (step 4): `gh pr ready <n>`. Every commit of the PR lands on the base
    branch as it is: the repositories allow no squash and no merge commit. So fold the fix commits first, in
    the child worktree once its executor has reported: `git fetch origin <feature branch> &&
@@ -775,7 +778,7 @@ Green — the batch is closed, its members' dependants open, and only then the n
 mode a green integration gate is followed by the batch review (Light mode, below), and the batch closes
 after it.
 
-**Every repair worker** — a red integration gate, a red final gate, a review's blocker, in either mode — is
+**Every repair worker** — a red integration gate, a red final gate, a review's findings, in either mode — is
 `opus` at `medium` in the feature worktree. It fixes what the gate or the review found, and in light mode nothing
 reviews its work again:
 
@@ -803,9 +806,9 @@ Record each finished step in `final` of `state.json`.
    calls it with "architecture-review" in Change mode. Each brief names the rule files of the area map for the
    paths of the range, and every `untested` line of `state.json`. Reports go to
    `reports/final-review-r1-<axis>.md`; the review is BLOCKERS when any of the three is, and a report is
-   BLOCKERS only with a blocker or major finding: minor findings alone go into the final report. A confirmed
-   blocker gets one repair worker and one more review pass, sized to the repair: its range is the repair's
-   commits, and it runs only the axes that can find a defect in what the repair changed. Read
+   BLOCKERS only with a blocker or major finding: minor findings alone go into the final report. The confirmed
+   blocker and major findings get one repair worker and one more review pass, sized to the repair: its range is
+   the repair's commits, and it runs only the axes that can find a defect in what the repair changed. Read
    `git diff --stat` of the repair to choose:
    - code of a domain — the axes whose findings the repair closed, plus architecture when an import or a
      module moved;
@@ -813,7 +816,7 @@ Record each finished step in `final` of `state.json`.
    - a change that the gate proves completely (an unused export, a format fix) — no review.
    Name the chosen axes and the reason in one line of the report to the owner. Three full reviews of a small
    repair cost runs and find nothing (the owner stopped such a pass). A blocker on the second pass ends the
-   run as blocked.
+   run as blocked; unclear code alone goes into the report, as after round 3 of a ticket.
    In light mode the review runs once and the repair is not reviewed again (Light mode, below). A review
    that the owner orders per ticket on top of the evaluator runs on the ticket's first round only: a later
    round is the evaluator's re-probe.
@@ -864,12 +867,12 @@ gate, the integration gate, the deviation protocol, completeness, delivery.
   review workers (spec, standards, architecture) in the feature worktree over `<batch feature_tip>..HEAD` — that batch's merges and nothing else —
   with **the batch's tickets** as the originating document, not the spec. The rest of the spec belongs to
   later batches, and the brief says its absence is not a finding: that is how a review after an implementation step
-  judges the step it follows, not the whole plan. Reports to `reports/batch-<id>-review-r1-<axis>.md`. A confirmed
-  blocker gets one repair worker in the feature worktree and the gate after it — no second review of the
-  batch. Only then are the batch's dependants opened.
+  judges the step it follows, not the whole plan. Reports to `reports/batch-<id>-review-r1-<axis>.md`. The
+  confirmed blocker and major findings get one repair worker in the feature worktree and the gate after it — no
+  second review of the batch. Only then are the batch's dependants opened.
 - **One review at the end.** The final gate's review runs exactly once over the whole feature against the
-  whole spec, whatever the profile's `review rounds` says. A confirmed blocker gets one repair worker and
-  the full gate after it — no second review pass.
+  whole spec, whatever the profile's `review rounds` says. The confirmed blocker and major findings get one
+  repair worker and the full gate after it — no second review pass.
 - What each review found and what its repair closed go into the delivery report.
 - **The report says the run was light** and names the tickets whose area the profile marks `mandatory`:
   those went without the evaluator the full mode would have given them.
@@ -1022,7 +1025,8 @@ confirmed) in `state.json` and in the report; it is never deleted and never turn
 file, a custom), and the run settles it: another method, another place, a dropped criterion, an exception to the
 rule. You decide without the owner, and the owner learns it from the report, not from a review of the code.
 Take the option whose code keeps what the rule protects. Green lint does not prove that: a list of zero or one
-item that a processor maps over is the `if` its lint forbids. Record each collision under `deviations` with
+item that a processor maps over is the `if` its lint forbids. An unclear-code finding whose `PLAIN` the rule
+forbids too is a collision: settle it before the rework or repair brief. Record each collision under `deviations` with
 `kind: rule` (`references/state.md`) in the same step as the decision, whoever found it: a `BLOCKED-PLAN`, a line
 of an executor's report, an evaluator, a review, or you while planning. `bypass: true` marks a decision whose
 code still does the forbidden thing in another form. A decision repeated in the next ticket is added to
