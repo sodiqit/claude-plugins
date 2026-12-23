@@ -354,10 +354,11 @@ one line in `lessons`, and the run goes on.
    this session, then add one to `rotations` and set `handoff` to `null`. Read `owner`, `lessons` and
    `open` before the first action: they bind you as they bound the session before you.
 5. Debris: `orca worktree list --json` children of the feature worktree against `state.json`. A chunk whose
-   PR is merged — its worktree stays, it is the ticket's card until Cleanup. A chunk with a live dispatch —
-   keep waiting on it. A chunk with no live dispatch and no merged PR — its worktree is not work in progress:
-   if its PR has commits, the next round is a fresh worker with the handoff block; otherwise
-   `orca worktree rm --worktree id:<wt> --run-hooks --force --json` (a refusing archive hook is waived only
+   PR is merged, or whose ticket is `passed` or `blocked` — its worktree stays until Cleanup, as the ticket's
+   card or its evidence. A chunk with a live dispatch — keep waiting on it. Any other chunk — its worktree is not
+   work in progress: if its pushed branch has commits, the next round is a fresh worker with the handoff block
+   (a simplify scan with no `DONE` yet: as `references/simplify.md` says);
+   otherwise `orca worktree rm --worktree id:<wt> --run-hooks --force --json` (a refusing archive hook is waived only
    with `--allow-failed-archive-hook` and only when the diff is not worth keeping; `--force` does not waive
    it), confirmed by `git -C <hub> worktree list`, and the ticket restarts.
 6. Run the gate in the feature worktree. Red — repair it first (a repair worker, below). Never build on
@@ -600,7 +601,7 @@ without a rotation.
    boundaries the testing rule names (zero, one, maximum, around a threshold) where they exist; what the
    budget leaves is the evaluator's own — anything the diff makes it suspect, a mutation of a throwaway copy
    included. The search is not narrowed, the verdict is: whatever it finds is reported, and only a
-   **reproduced** or **proven architecture** finding costs a round. The evaluator calls the
+   **reproduced**, **proven architecture** or **unclear code** finding costs a round. The evaluator calls the
    Skill tool with "architecture-review" itself, in Change mode, at every depth that has an evaluator, re-probe
    included: one short pass beside the probes, which stay the main work. Its depth is the profile's area-map `Evaluator` column, and the
    brief states it:
@@ -619,9 +620,8 @@ without a rotation.
    green with it in place, and the harm; a harm that an accepted risk names is no finding; for an architecture smell, a row marked `BLOCKER [architecture]` with
    `GRAPH` (the lint or dependency-cruiser output plus the confirmed source lines, or the `file:line` of each access),
    `RULE` (the layer-map line and its source), `COST` (the everyday change that now touches more than one
-   module) and `SUGGESTED STRUCTURE` (the fields are in the evaluator brief). The three proofs are equal: a
-   complete architecture blocker on a green gate costs a round like a reproduction. You count the fields
-   and judge nothing else: a `BLOCKER` with a field missing is read as a `GAP`.
+   module) and `SUGGESTED STRUCTURE` (the fields are in the evaluator brief); for unclear code, a row marked
+   `BLOCKER [unclear]` with `WHERE`, `WHY` and `PLAIN`. You count the fields and judge nothing else: a `BLOCKER` with a field missing is read as a `GAP`.
 
    **Lint rules never grow in a round.** No finding, brief or repair adds or changes a lint rule, a type
    check, a rule file, `AGENTS.md` or a skill: the repair fixes the code. A `Rule candidate` line in a
@@ -677,17 +677,19 @@ without a rotation.
 6. **Transition.** An evaluator's report goes into the table only after the report check: every item its
    brief requires at its depth has a result or an `unchecked:` line. At complete or bounded depth these are
    the criteria rows and the seams; at re-probe depth, each previous finding and each dispute. At every
-   depth, the architecture result and the result of the brief's `MUTATION` mode. After a new session of
+   depth, the architecture result, the result of the brief's `MUTATION` mode and, in the simplify pass, the results
+   of both scripts of each row, where `unchecked:` counts as missing. After a new session of
    the round, each finding of the saved drafts is in the report or has a ruling. Missing items take the
    one follow-up of Reports are files, and its answer is checked the same way. Items still missing go to
-   `untested`. A `PASS` with missing items counts as `GAPS`, but a previous `BLOCKER` with no ruling
-   stays a `BLOCKER`.
+   `untested`. A `PASS` with missing items counts as `GAPS`, but a previous `BLOCKER` with no ruling stays one, and a row
+   still without both results is a `BLOCKER` under any verdict, without other proof: its simplification is reverted.
 
    | gate  | verdict                       | action                                                          |
    | ----- | ----------------------------- | --------------------------------------------------------------- |
    | red   | any                           | rework — the objective layer outranks the verdict               |
    | green | `BLOCKER`                     | rework                                                          |
-   | green | `BLOCKER [architecture]` only | rework, the same as any `BLOCKER`                               |
+   | green | `BLOCKER [unclear]` only      | rework; after round 3 accept, and the report carries it         |
+   | green | `[unclear]`, no legal `PLAIN` | read as `GAPS`: a bypass for the owner (Rule collision, below)  |
    | green | `BLOCKER` missing a field     | read as `GAPS`                                                  |
    | green | `BLOCKER` beyond the method   | supersede the method (below), then one rework                   |
    | green | `GAPS`                        | accept; the gaps go into the report, not into a round           |
@@ -698,7 +700,8 @@ without a rotation.
 
    **Beyond the method** — the finding closes only by an approach the ticket did not prescribe, or it is
    the previous round's finding one level down (the same root cause, a different path), or it is the second
-   `BLOCKER` on the same seam. Rework inside the method would buy the next level, not the guarantee.
+   `BLOCKER` on the same seam. Unclear code is never this. Rework inside the method would buy the next level, not
+   the guarantee.
    Replace the method as at initialisation, record the deviation (`kind: method`), and give one rework
    with the new method; that round does not count towards the budget. Only an unfixed `BLOCKER` inside
    the new method blocks. When no method inside the ticket can hold the guarantee, the guarantee itself
@@ -714,13 +717,11 @@ without a rotation.
 7. **Rework** — findings verbatim into the next brief, `rounds` grows, the round has its own brief and
    report path. The brief names the findings, the guarantee and the seams, and nothing on how to fix: the
    way to close a finding is the executor's, and a fix you design is a method nobody evaluated. An
-   architecture finding goes with its `SUGGESTED STRUCTURE` verbatim: it is the evaluator's diagnosis of
-   who owns what, and the executor may remove the smell another way. The
+   architecture finding goes with its `SUGGESTED STRUCTURE` verbatim, an unclear-code finding with its
+   `PLAIN`: it is the evaluator's diagnosis, and the executor may remove the smell another way. The
    executor answers each `BLOCKER` with `FIX` — a separate commit pushed to the same PR —
-   or `DISPUTE` with evidence: the finding's own commands rerun on a clean copy with a different output,
-   another check that already goes red on it, or a fact against its "ordinary change". It can run the
-   commands cheaply, but it is the author, so it does not decide: the next round's evaluator reruns both
-   sides and rules. An upheld dispute turns the finding into a `GAP`; a rejected one is final — that
+   or `DISPUTE` with one of the proofs that the rework block names. It can run the commands cheaply, but it is
+   the author, so it does not decide: the next round's evaluator reruns both sides and rules. An upheld dispute turns the finding into a `GAP`; a rejected one is final — that
    finding is fixed in the next round, never argued twice. A red gate is never disputed. A round of
    disputes only is `DONE` with no new commit; its disputes go verbatim into the re-probe brief.
    Rounds 1–2 reuse the proven executor terminal — the ticket's `terminal` in `state.json`, or the
@@ -734,7 +735,8 @@ without a rotation.
    worker with the handoff block, as round 3 does. Round 3 is a **fresh** worker with the full brief plus
    the handoff block, and the old one is released. Findings that
    repeat the previous round's in substance are "beyond the method" (transition table), not a fourth try of
-   the same. Otherwise `blocked` after round 3; rework blocks only on an unfixed `BLOCKER` or a red gate.
+   the same. Otherwise `blocked` after round 3; rework blocks only on a red gate or an unfixed `BLOCKER` that is
+   not `[unclear]`.
 8. **Accept** — with the PR's CI green when it has one (step 4): `gh pr ready <n>`. Every commit of the PR lands on the base
    branch as it is: the repositories allow no squash and no merge commit. So fold the fix commits first, in
    the child worktree once its executor has reported: `git fetch origin <feature branch> &&
@@ -775,7 +777,7 @@ Green — the batch is closed, its members' dependants open, and only then the n
 mode a green integration gate is followed by the batch review (Light mode, below), and the batch closes
 after it.
 
-**Every repair worker** — a red integration gate, a red final gate, a review's blocker, in either mode — is
+**Every repair worker** — a red integration gate, a red final gate, a review's findings, in either mode — is
 `opus` at `medium` in the feature worktree. It fixes what the gate or the review found, and in light mode nothing
 reviews its work again:
 
@@ -789,31 +791,34 @@ orca orchestration worker-start --spec-file <repair brief path> --task-title "<b
 The end of each step below is a rotation point (The coordinator's context): count the compactions there.
 Record each finished step in `final` of `state.json`.
 
-1. The **full gate** on a clean feature worktree — every gate the rules name, including an expensive one
-   that was skipped per chunk. Every child worktree is a merged ticket's (kept for its card) or a
+1. **Simplify** — first, so that the full gate and the review judge the final code. A light run skips it
+   (`final.simplify` = `off: light`), and so does a `single` run (`off: one ticket`). In every other run read
+   [`references/simplify.md`](references/simplify.md) now and do what it says.
+2. The **full gate** on a clean feature worktree — every gate the rules name, including an expensive one
+   that was skipped per chunk. Every child worktree is a `passed` ticket's (kept for its card) or a
    `blocked` one's, and none holds uncommitted work. When the profile picks the run by the affected
    projects, the pick is a union: every row that matches adds its run, and one change can need several.
    A run that skips tests the change can break does not stand in for them — a browser mode that leaves
    out the api-only tests does not prove a backend change. When the table and the change disagree, run
    more, and report the table as a finding against the profile. Each attempt of the full gate, a rerun after
    a repair included, saves its whole output to `reports/final-gate-r<n>.txt`, `<n>` counting from 1.
-2. **Review** — three review workers in the feature worktree, started at once through Orca over
+3. **Review** — three review workers in the feature worktree, started at once through Orca over
    `origin/<base>..HEAD` with the spec as the originating document, one per axis (`references/briefs.md`,
    Review workers): **spec** and **standards** each call the Skill tool with "code-review" for their one axis, **architecture**
    calls it with "architecture-review" in Change mode. Each brief names the rule files of the area map for the
    paths of the range, and every `untested` line of `state.json`. Reports go to
    `reports/final-review-r1-<axis>.md`; the review is BLOCKERS when any of the three is, and a report is
-   BLOCKERS only with a blocker or major finding: minor findings alone go into the final report. A confirmed
-   blocker gets one repair worker and one more review pass, sized to the repair: its range is the repair's
-   commits, and it runs only the axes that can find a defect in what the repair changed. Read
-   `git diff --stat` of the repair to choose:
+   BLOCKERS only with a blocker or major finding: minor findings alone go into the final report. The confirmed
+   blocker and major findings get one repair worker, the full gate on the repaired head and one more review pass,
+   sized to the repair: its range is the repair's commits, and it runs only the axes that can find a defect in
+   what the repair changed. Read `git diff --stat` of the repair to choose:
    - code of a domain — the axes whose findings the repair closed, plus architecture when an import or a
      module moved;
    - docs, a skill or a script, with no application code — standards alone;
    - a change that the gate proves completely (an unused export, a format fix) — no review.
    Name the chosen axes and the reason in one line of the report to the owner. Three full reviews of a small
    repair cost runs and find nothing (the owner stopped such a pass). A blocker on the second pass ends the
-   run as blocked.
+   run as blocked; unclear code goes into the report.
    In light mode the review runs once and the repair is not reviewed again (Light mode, below). A review
    that the owner orders per ticket on top of the evaluator runs on the ticket's first round only: a later
    round is the evaluator's re-probe.
@@ -835,9 +840,9 @@ Record each finished step in `final` of `state.json`.
    CLAUDE_SKILL_DIR set to `${CLAUDE_SKILL_DIR}/../<skill>` in every shell that runs one of its scripts. When
    the profile or the rules name another review workflow, its own instructions are the fallback of its axes
    (`references/briefs.md`, Review workers).
-3. **Completeness** — the spec against the merged tickets: an item no ticket covers becomes a synthesized
+4. **Completeness** — the spec against the merged tickets: an item no ticket covers becomes a synthesized
    ticket and goes through the normal loop. Writing it in outside the loop is not allowed.
-4. **Summary** — once the range is final (the review's repair has landed, completeness added nothing), one
+5. **Summary** — once the range is final (the review's repair has landed, completeness added nothing), one
    summary worker in the feature worktree over `origin/<base>..HEAD`, read-only, briefed from
    `references/briefs.md`: `worker-start --spec-file <summary brief path> --task-title "final summary"
    --worktree current --agent claude --model opus --effort medium --json`. Report to
@@ -847,7 +852,7 @@ Record each finished step in `final` of `state.json`.
    and a `WEB UI:` line in the report; the slider waits for Delivery (PR artifacts). The step is done
    when `reports/final-summary.md` passes the report check, and, with `repo.artifacts` set, that JSON
    exists.
-5. Parent card: `--workspace-status in-review --comment "<N>/<N> merged · gate green · report <path>"`.
+6. Parent card: `--workspace-status in-review --comment "<N>/<N> merged · gate green · report <path>"`.
    A spec that is a GitHub issue moves to `In Review` on its board (The board, above).
 
 ## Light mode (`--light`)
@@ -864,12 +869,12 @@ gate, the integration gate, the deviation protocol, completeness, delivery.
   review workers (spec, standards, architecture) in the feature worktree over `<batch feature_tip>..HEAD` — that batch's merges and nothing else —
   with **the batch's tickets** as the originating document, not the spec. The rest of the spec belongs to
   later batches, and the brief says its absence is not a finding: that is how a review after an implementation step
-  judges the step it follows, not the whole plan. Reports to `reports/batch-<id>-review-r1-<axis>.md`. A confirmed
-  blocker gets one repair worker in the feature worktree and the gate after it — no second review of the
-  batch. Only then are the batch's dependants opened.
+  judges the step it follows, not the whole plan. Reports to `reports/batch-<id>-review-r1-<axis>.md`. The
+  confirmed blocker and major findings get one repair worker in the feature worktree and the gate after it — no
+  second review of the batch. Only then are the batch's dependants opened.
 - **One review at the end.** The final gate's review runs exactly once over the whole feature against the
-  whole spec, whatever the profile's `review rounds` says. A confirmed blocker gets one repair worker and
-  the full gate after it — no second review pass.
+  whole spec, whatever the profile's `review rounds` says. The confirmed blocker and major findings get one
+  repair worker and the full gate after it — no second review pass.
 - What each review found and what its repair closed go into the delivery report.
 - **The report says the run was light** and names the tickets whose area the profile marks `mandatory`:
   those went without the evaluator the full mode would have given them.
@@ -888,6 +893,9 @@ the PR right after it, in the same turn. The owner judges the run on the PR's re
 - tickets → PRs → merge SHAs → criterion statuses; who judged each round of each ticket; which tickets
   ran in which batch; any `blocked` ticket with its worktree path and PR;
 - **deviations from the plan** — mandatory when there was one, otherwise the line "no deviations";
+- **the simplify pass** — `final.simplify` in one line; when it ran, from its last scan report, verbatim:
+  `NEEDS THE OWNER`, and `REMOVED TESTS` of a pass that is done. A dropped one removed no test from the feature: give
+  its table as more proposals instead;
 - gaps carried, out-of-scope findings, the manual tail (deploys, stand checks) the rules call non-automatable.
 
 Then read [`references/pr-body.md`](references/pr-body.md) — it lists the sections of the body and the
@@ -1022,8 +1030,12 @@ confirmed) in `state.json` and in the report; it is never deleted and never turn
 file, a custom), and the run settles it: another method, another place, a dropped criterion, an exception to the
 rule. You decide without the owner, and the owner learns it from the report, not from a review of the code.
 Take the option whose code keeps what the rule protects. Green lint does not prove that: a list of zero or one
-item that a processor maps over is the `if` its lint forbids. Record each collision under `deviations` with
-`kind: rule` (`references/state.md`) in the same step as the decision, whoever found it: a `BLOCKED-PLAN`, a line
+item that a processor maps over is the `if` its lint forbids. Settle a collision before the rework or repair
+brief, so that the worker gets one answer and not two rules that fight. A recorded bypass closes no unclear-code
+finding: while the rules permit a plain form, here or in another module, the worker writes it, and the record then
+gets that form with `bypass: false`. Only when the finding or an upheld dispute shows that they forbid every plain
+form does it go to the owner, with `bypass: true`, and no worker gets it again. Record
+each collision under `deviations` with `kind: rule` (`references/state.md`) in the same step as the decision, whoever found it: a `BLOCKED-PLAN`, a line
 of an executor's report, an evaluator, a review, or you while planning. `bypass: true` marks a decision whose
 code still does the forbidden thing in another form. A decision repeated in the next ticket is added to
 `tickets` of the same record. A collision that also changes a method or a criterion has that record too.
@@ -1055,7 +1067,7 @@ does not have. So:
    the three lists that otherwise live only in your chat — `owner`, `lessons` and `open`.
 2. Write `handoff`: the time, the compaction count, your own terminal (`$ORCA_TERMINAL_HANDLE`, or `null` when you run as an Orca chat), the `HEAD`
    the gate was green on, and `next` — the one action the successor starts with, named so that it needs no
-   question: "assemble batch 3 (tickets 05, 06)", "final gate step 2: start the review".
+   question: "assemble batch 3 (tickets 05, 06)", "final gate: start the review".
 3. Start the successor with the `brain` of `state.json` ([Brain launch](#brain-launch)) and end the turn
    saying nothing more:
 

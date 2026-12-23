@@ -8,9 +8,9 @@ initialisation and is the one thing a fresh coordinator needs to find everything
 ```
 state.json          the run contract (below)
 briefs/             <ticket id>-<role>-r<round>.md — what was actually asked, written before the worker starts
-reports/            <ticket id>-<role>-r<round>.md, batch-<id>-review-r1-<axis>.md, final-review-r<n>-<axis>.md, final-summary.md — STATUS first line, === END === last line
+reports/            <ticket id>-<role>-r<round>.md, <ticket id>-proofs/ of the simplify pass, batch-<id>-review-r1-<axis>.md, final-review-r<n>-<axis>.md, final-summary.md — STATUS first line, === END === last line
 artifacts/<sha8>/   one folder per head of the feature PR, built from scratch: run-overview.json, visual-diff.json, img/, the check pages, summary.md and visual-diff.md of its workers; *.publish.json, the coordinator's copies with pr, commit and CI rows
-tickets/            synthesized tickets only (spec items no ticket covered); the real tickets stay where they are
+tickets/            synthesized tickets only (spec items no ticket covered, the simplify pass); the real tickets stay where they are
 STOP                its existence stops the run between batches; the content is not read
 watchdog.pid        the armed reserve timer of `scripts/watchdog.sh`; absent when none is armed
 watchdog.task       the task id of the background `sleep` that is the reserve timer of a Claude Code coordinator running as an Orca chat; absent when none is armed
@@ -35,10 +35,12 @@ Dispatch reports it and it passes the report check.
   "phase": "batches|final-gate|delivery|cleanup",
   "repo": { "gate": "<command>", "full_gate": "<command or same>", "naming": "<rule>", "commit": "<rule>",
             "review": "<workflow or null>", "mutation": "stryker <command> | manual", "gh_account": "<login or null>",
-            "artifacts": { "kit": "<absolute pm-kit path>", "data": "<absolute path or null>" } | null, "customs": ["…"] },
+            "artifacts": { "kit": "<absolute pm-kit path>", "data": "<absolute path or null>" } | null, "customs": ["…"],
+            "simplify": "<git pathspecs> over <n> | off | null" },
   "overlaps": [["03", "05"]],
   "feature_pr": null,
-  "final": { "gate": "<sha the full gate was green on | null>", "reviews": ["reports/final-review-r1-<axis>.md — <verdict>"],
+  "final": { "simplify": "pending | off: <why> | <ticket id>: running | <ticket id>: done, <n> landed, <m> for the owner | <ticket id>: dropped, <why>",
+             "gate": "<sha the full gate was green on | null>", "reviews": ["reports/final-review-r1-<axis>.md — <verdict>"],
              "repairs": 0, "completeness": "pending|done", "summary": "pending|done",
              "artifacts": ["<sha8>: <per bin, the last stdout line, or the last stderr line when stdout is empty>"] },
   "owner": ["<ISO 8601> — <an instruction the owner gave in the coordinator chat, word for word>"],
@@ -110,6 +112,7 @@ thing happens, not when the session ends:
   and the feature PR is created in the same turn; `feature_pr: null` here means create it now), `cleanup`
   (the feature PR is merged). With `batches`, `tickets` and `final` it tells the next step without a question.
 - `final` — the steps of the final gate that are finished. A step that is not recorded is run again.
+  `simplify` at `<ticket id>: running` goes on as that ticket (`references/simplify.md`).
 - `owner` — every instruction the owner gave in the coordinator chat during the run: a changed priority, a
   ticket to skip, a rule for this run. It binds every later session as it bound the one that heard it.
 - `lessons` — a fact about this run's Orca, repository or machine that cost a retry, with what works: a
@@ -122,8 +125,8 @@ thing happens, not when the session ends:
   `green_at` saves it one gate run; `next` is the action it starts with. The successor clears `handoff` and
   adds one to `rotations` as soon as it has taken the run, so a later `--resume` closes nothing.
 
-A state written before these fields existed lacks them: read `phase` from `batches` and `tickets`, and the
-lists as empty.
+A state written before these fields existed lacks them: read `phase` from `batches` and `tickets`, the
+lists as empty, and `final.simplify` as `off` when a later step of the final gate has begun, else as `pending`.
 
 A `method` deviation is the coordinator's own call (no confirmation, no proof workers): `round: 0` when made
 at initialisation, the round number when made on a "beyond the method" verdict. Conservative answers to

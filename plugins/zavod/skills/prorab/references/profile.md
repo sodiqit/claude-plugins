@@ -31,6 +31,7 @@ Revision <date> · derived from <the rule files and measurements it was built fr
 | evaluator | <agent value for the ticket evaluators, `<agent>[:<model>][:<effort>]`; optional> | owner decision |
 | reviewer | <agent value for the code reviews; optional> | owner decision |
 | mutation | `stryker <command that takes --base=<base>>` \| `manual`; omitted means `manual` | owner decision |
+| simplify | `<git pathspecs of the backend production code, without generated and vendored code> over <added lines>` \| `off`; omitted: the backend directories of the area map, over 1000 | owner decision |
 | ci | <which PRs the CI runs on: every PR \| only the PR into the base branch \| none; whether it skips a draft> | <workflow file> |
 | delivery | <where the final PR goes, its rules> | … |
 | artifacts | `<absolute path of the pm-kit checkout>` [`data <absolute path of the project's pm-kit data folder>`]; omitted: the pm-kit found through `pm-run-overview` on PATH, data from `PM_DATA_DIR` | owner decision |
