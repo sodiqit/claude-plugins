@@ -119,7 +119,7 @@ RULES:
 DONE:
   1. `git -C <worktree> push -u origin <child branch>`.
   2. Open a draft PR into the feature branch:
-     `<gh prefix> gh pr create --draft --base <feature branch> --head <child branch> --title "<one conventional line>" --body "Ticket: <ref>"`
+     `<gh prefix> gh pr create --draft --base <feature branch> --head <child branch> --title "<one conventional line>" --body "<the ticket's issue; for a ticket that is a local file, its goal in one sentence>"`
      No AI attribution in commits or the PR.
   3. Write the report (below), then `worker_done --outcome succeeded --report-path <report path>`.
      Report right after the push: a CI of the PR, when it has one, is the coordinator's to watch.
@@ -165,20 +165,11 @@ ALREADY DONE (do not write it again):
   - commits on <child branch>: <sha> — <what>; PR #<n>
   - criteria already green: <criterion + command output>
 
-WHAT TO FIX (verbatim from the evaluator's verdict and the gate output):
+WHAT TO FIX (verbatim from the evaluator's verdict and the gate output, a rule collision with its decision):
   - <finding 1>
   - <finding 2>
-  Answer each BLOCKER with one of two:
-    FIX     — a `git commit --fixup=<the commit it fixes>` on <child branch>; rerun the finding's own
-              commands and attach the output they give now.
-    DISPUTE — only with evidence, one of:
-              NOT REPRODUCED — you ran its commands on a clean copy; your exact output;
-              ALREADY HELD   — another check goes red on it; the command and its red output;
-              OUTSIDE THREAT — a fact with its source on why the change of its MUTATION does not happen.
-              The next evaluator reruns both sides and rules. A rejected dispute is final: that finding
-              is fixed, not argued again. A dispute without evidence is a FIX you skipped.
-  A red gate is never disputed, and neither is a finding marked REJECTED: fix it. The report has one FIX
-  or DISPUTE line per finding; a round of disputes only is STATUS: DONE with no new commit.
+  <the rework block from "Answer each BLOCKER" to "marked REJECTED.", word for word>
+  The report has one FIX or DISPUTE line per finding; a round of disputes only is STATUS: DONE with no new commit.
 
 WHAT NOT TO DO:
   - do not roll back green criteria for the sake of a red one;
@@ -195,16 +186,17 @@ folds them before the merge.
 
 ```
 THE COORDINATOR DID NOT ACCEPT ROUND <r>. Findings, verbatim:
-  - <gate output, or evaluator finding with its proof>
+  - <gate output, or evaluator finding with its proof; for a rule collision, the decision under it>
 GUARANTEE and SEAMS stand as in <round-1 brief path>. [A seam this verdict added: <seam, both edges>.]
 How to close a finding is yours to choose: the guarantee and the finding's own commands are the bar.
 Answer each BLOCKER with one of two:
   FIX     — a `git commit --fixup=<the commit it fixes>` on <child branch> in <worktree>; rerun the finding's own commands and attach
-            the output they give now.
+            the output they give now; for an [unclear] one, show the new call or form.
   DISPUTE — only with evidence, one of:
             NOT REPRODUCED — you ran its commands on a clean copy; your exact output;
             ALREADY HELD   — another check goes red on it; the command and its red output;
-            OUTSIDE THREAT — a fact with its source on why the change of its MUTATION does not happen.
+            OUTSIDE THREAT — a fact with its source on why the change of its MUTATION does not happen;
+            READS RIGHT    — for an [unclear] one: the path:line of the call, body or rule that refutes its WHY.
             The next evaluator reruns both sides and rules. A rejected dispute is final: that finding is
             fixed in the next round, not argued again. A dispute without evidence is a FIX you skipped.
 A red gate is never disputed, and neither is a finding marked REJECTED.
@@ -235,8 +227,7 @@ side. This is the one time you may run `git merge`.
 
 `<the UNCLEAR CODE block>` in a template is this text, word for word. The coordinator fills its slot from
 `owner`, the decisions of the spec, and the `kind: rule` records of `state.json` with `bypass: false`: a bypass
-waits for the owner, so a review may still raise it. A name is confirmed when the owner chose the name itself;
-one that only stands in a code example of the spec is open.
+waits for the owner, so a review may still raise it. A name is confirmed when the owner chose the name itself.
 
 ```
 UNCLEAR CODE — the result: a reader who knows the domain and not this change understands each new name where the
@@ -244,13 +235,15 @@ UNCLEAR CODE — the result: a reader who knows the domain and not this change u
   later change, so a finding of these three classes costs a repair:
   1. A name that fails the call test. Take each function, method and member of a `kind` that the change adds
      where the code uses it, with its receiver and arguments. Before you open the body, say in one sentence what
-     happens and to which thing: the call is all that its reader has. The name fails when the sentence leaves a
-     question open, or when the body mainly does another thing.
-  2. A break of a written rule of the repository about names or simple code.
+     happens and to which thing: the call is all that its reader has. The name fails when you cannot name the main
+     action or fact and its object, or when the body mainly does another thing. A guard, a threshold or a side path
+     is the body's to tell.
+  2. A break of a written rule of the repository about names or simple code that makes the reader take the code for
+     something else, or open the body to understand the call. Say which.
   3. Code that lint accepts and that does in another form what a rule or a lint restriction forbids. Take the
      restrictions that lint puts on each changed file, say what each one protects for the reader, and see if the
      change still gives it.
-  You judge each case. Where the line is, from real reviews:
+  Real cases:
   - `startNext()` fails: the next what? It starts a timer until a status changes: `startStatusChangeTimer()`.
   - `prepareBump(status)` fails: what is prepared, and what is bumped? It signs the transaction again with a higher
     fee: `signBumpedTransaction(status)`.
@@ -259,15 +252,28 @@ UNCLEAR CODE — the result: a reader who knows the domain and not this change u
     without that guard.
   - `Array.fromAsync(service.listOpenPages())`, where lint forbids a loop, is class 3: the loop moved into a
     generator, and the reader has one more place to open. Plain is the loop.
-  Everything else about names and form is taste and stays minor: a better word for a name that passes, the name of
-  a type, a field or a constant that keeps the written rules, a file placement, a length. The owner still reads it,
-  and a repair for it costs more than it gives.
+  Everything else about names and form stays minor: a better word for a name that passes, also when a written rule
+  asks for that word; the name of a type, a field or a constant that keeps the written rules.
   A finding gives WHERE (path:line and the line itself), WHY (what the name promises against what the body
   does, or the rule as path:line) and PLAIN (the better name or the plain code; when the rule forbids that
   code too, say so).
   SETTLED: <a name the owner confirmed, a rule collision the run solved — each with its source, or "none">
-  These were weighed already and are closed. A name or a form that only the spec, a ticket or another line of this
-  brief has is open: it was written before the code, and nobody has read it at its call.
+  Only this list closes a name or a form. What only the spec, a ticket or KNOWN AND ACCEPTED holds is open.
+```
+
+## Real input — one block for the evaluator, the repair worker and the reviewers
+
+`<the REAL INPUT block>` in a template is this text, word for word.
+
+```
+REAL INPUT — every finding about behaviour gives, as path:line, who in the project produces its input or
+  state: a caller, a publisher, a client request, a configuration value. Without a producer it is no
+  finding of any kind: no BLOCKER, no GAP, no severity, no repair.
+  Neither is a "what if" case, even on a real input: a power cut, a short blink of a database or broker,
+  a restart, a process crash between two writes, a race in a window of milliseconds whose outcome is one
+  log row too many or too few. The one exception is a case the spec decides directly.
+  A race names both callers, the steps that open and close the window, how long the window is in normal use, and
+  what makes it longer. A forced pause shows that the race can happen; it is not normal timing.
 ```
 
 ## Evaluator
@@ -310,12 +316,7 @@ ACCEPTED RISKS — the owner accepted them in the spec's risk map, verbatim with
   a major finding: the owner chose to keep the code small instead. A REPRO or a mutant whose harm is the
   consequence of an accepted risk is no finding.
 
-REAL INPUT — every finding about behaviour gives, as path:line, who in the project produces its input or
-  state: a caller, a publisher, a client request, a configuration value. Without a producer it is no
-  finding: not a BLOCKER, not a GAP.
-  Neither is a "what if" case, even on a real input: a power cut, a short blink of a database or broker,
-  a restart, a process crash between two writes, a race in a window of milliseconds whose outcome is one
-  log row too many or too few. The one exception is a case the spec decides directly.
+<the REAL INPUT block>
 
 [rejected findings:] REJECTED FINDINGS: Before you report a finding, read `<rejected_findings path>` and
   check the finding against it. Report no finding of a class it lists.
@@ -353,12 +354,12 @@ METHOD — one pass at the depth above, not a first finding and not an open-ende
      against the probe budget. Its proven findings are `BLOCKER [architecture]` rows of the table, its GAP
      lines are GAP lines.
   4. UNCLEAR CODE, at complete or bounded depth: one pass over the diff for each of its three classes, outside
-     the probe budget. Each finding is a `BLOCKER [unclear]` row: a rename costs least before the merge.
+     the probe budget. Each finding is a `BLOCKER [unclear]` row.
   5. Report the table `row → probe → what went red`, including the rows caught by nothing. A budget spent
      is a verdict: stop and report.
   At re-probe depth, the table is the previous findings, one row each: fixed (the finding's own commands
-  and their output now), still open, or disputed (below); then the new rows of the architecture check of
-  the repair delta.
+  and their output now, or the new line of an [unclear] one), still open, or disputed (below); then the new
+  rows of the architecture check of the repair delta.
 
 VERDICT — first line of the report, one word:
   BLOCKER — at least one finding carries the full proof below (REPRO, MUTATION, ARCHITECTURE or UNCLEAR).
@@ -493,15 +494,12 @@ WHERE YOU WORK: <feature worktree>, branch <feature branch>. This is the integra
 only writer in it for the length of this task. git: `add`, `commit`, `push` on <feature branch> only.
 
 WHAT LANDED IN THIS BATCH: <ticket id — goal — merge sha>, …
-WHAT IS RED (verbatim): <gate command and its failing output | the blocker and major findings of the review>
+WHAT IS RED (verbatim): <gate command and its failing output | the blocker and major findings of the review,
+  a rule collision with its decision>
 Fix the integration, not the tickets' intentions: if a ticket's behaviour must change, say so in the report
-as a finding against that ticket. No weakened or deleted tests. Rerun <gate>; attach the output.
-REAL INPUT — every finding about behaviour that you repair or report gives, as path:line, who in the
-  project produces its input or state: a caller, a publisher, a client request, a configuration value.
-  Without a producer it is no finding: do not repair or report it.
-  Neither is a "what if" case, even on a real input: a power cut, a short blink of a database or broker,
-  a restart, a process crash between two writes, a race in a window of milliseconds whose outcome is one
-  log row too many or too few. The one exception is a case the spec decides directly.
+as a finding against that ticket. No weakened or deleted tests. A repair of an unclear name or form keeps the
+behaviour and each of these: <the SETTLED lines of the UNCLEAR CODE block>. Rerun <gate>; attach the output.
+<the REAL INPUT block>
 [rejected findings:] REJECTED FINDINGS: Before you report or repair a finding, read `<rejected_findings
   path>` and check the finding against it. Do not report or repair a finding of a class it lists.
   A finding dropped this way needs no commit: at most one line "rejected by the bank: <finding>" in the
@@ -512,9 +510,9 @@ REPORT: <report path>, STATUS: DONE | NO-COMMIT, === END ===. Then worker_done w
 ## Review workers — spec, standards, architecture
 
 A review is one Orca worker per axis, started at once over the same range. The coordinator writes one
-brief per axis from the template below; they differ only in the ASSIGNMENT line. Each worker invokes
-one skill and reports alone, so no axis masks another. The **final** review: range `origin/<base>..HEAD`,
-all three axes, the originating document is the spec. Only full mode has a second pass, after a repair:
+brief per axis from the template below; they differ in the ASSIGNMENT line and the `[standards axis:]` block.
+Each worker invokes one skill and reports alone, so no axis masks another. The **final** review: range
+`origin/<base>..HEAD`, all three axes, the originating document is the spec. Only full mode has a second pass, after a repair:
 it is sized to the repair — its range and its axes, possibly none, are chosen as `SKILL.md` (The final
 gate, Review) says. Light mode starts no review after a repair. A **batch** review (light mode): range `<batch feature_tip>..HEAD`,
 the originating document is the batch's tickets, and the scope line below is included.
@@ -522,7 +520,7 @@ the originating document is the batch's tickets, and the scope line below is inc
 | Axis | ASSIGNMENT line | Report |
 | --- | --- | --- |
 | spec | Call the Skill tool with "code-review" over <range>. Run only its Spec axis: one Spec sub-agent, no Standards sub-agent. The spec is the originating document above. | `<prefix>-spec.md` |
-| standards | Call the Skill tool with "code-review" over <range>. Run only its Standards axis: one Standards sub-agent, no Spec sub-agent. The standards are the rule files and the customs above, plus the skill's smell baseline and the UNCLEAR CODE section of this brief: give that section to the sub-agent word for word. A finding of its three classes is major; every other judgement call of the skill stays minor. | `<prefix>-standards.md` |
+| standards | Call the Skill tool with "code-review" over <range>. Run only its Standards axis: one Standards sub-agent, no Spec sub-agent. The standards are the rule files and the customs above, plus the skill's smell baseline and the UNCLEAR CODE section of this brief: give that section to the sub-agent word for word. A finding of its three classes is major. A break of another written rule is major only with its consequence: what goes wrong, and for whom. Everything else stays minor. | `<prefix>-standards.md` |
 | architecture | Call the Skill tool with "architecture-review" in Change mode over <range> with the originating document. Proven findings are blockers; GAP lines are minor, marked GAP; out-of-scope lines are minor. | `<prefix>-architecture.md` |
 
 `<prefix>` is `reports/final-review-r<n>` or `reports/batch-<id>-review-r1`. When the profile or the rules
@@ -541,12 +539,7 @@ REPOSITORY CUSTOMS (the profile's local customs, verbatim): <custom, one per lin
 ACCEPTED RISKS (the spec's risk map, verbatim): <risk: its consequence, one per line — or "none">
   No finding asks for code that closes one. Code the range adds only to close one is a major finding.
 [standards axis:] <the UNCLEAR CODE block>
-REAL INPUT — every finding about behaviour gives, as path:line, who in the project produces its input or
-  state: a caller, a publisher, a client request, a configuration value. Without a producer it is no finding
-  of any severity.
-  Neither is a "what if" case, even on a real input: a power cut, a short blink of a database or broker,
-  a restart, a process crash between two writes, a race in a window of milliseconds whose outcome is one
-  log row too many or too few. The one exception is a case the spec decides directly.
+<the REAL INPUT block>
 [rejected findings:] REJECTED FINDINGS: Before you report a finding, read `<rejected_findings path>` and
   check the finding against it. Report no finding of a class it lists.
   A finding dropped this way is no finding of any severity: at most one line

@@ -1,100 +1,100 @@
 # The simplify pass
 
-The first step of the final gate reads this file. Tickets land one at a time, so the feature keeps a guard, a
-type or a second read that only an earlier ticket needed, and no ticket's diff shows it. The pass is one agent
-that reads the whole range and proves each simplification by a run. The run is the judge, so one model is enough.
+Tickets land one at a time, so the feature keeps a guard, a type or a second read that only an earlier ticket
+needed, and no ticket's diff shows it.
 
 ## Does it run
 
 ```sh
-git diff --numstat origin/<base>...HEAD -- <pathspecs> | awk '{n += $1} END {print n + 0}'
+git diff --shortstat <merge base>..<feature tip> -- <pathspecs>
 ```
 
-Pathspecs and limit come from `repo.simplify`. When it is `null`, take the backend production paths of the area
-map, exclude tests, migrations and generated files (`':(exclude,glob)**/__tests__/**'`), use the limit 1000, and
-record that value. A smaller range the final review can hold in one reading, and the pass costs a scan of
-about an hour and an evaluator.
+Both ends are SHAs (`git merge-base origin/<base> HEAD` and `HEAD`), because `HEAD` moves during the pass.
+Pathspecs and limit come from `repo.simplify`. When it is `null`, take the directories of the area map that hold
+backend production code, exclude tests, migrations and generated files (`':(exclude,glob)**/__tests__/**'`), use
+the limit 1000, and record that value. Give each path its own pathspec: git knows no `{a,b}` and counts 0 for it.
 
-Over the limit: go on below. Otherwise, or with `off` or no backend path: record `final.simplify` =
-`off: <the count and the limit, or the reason>` and take the next step of the final gate.
+More insertions than the limit: go on below. Otherwise, or with `off` or no backend path: record
+`final.simplify` = `off: <the count and the limit, or the reason>` and take the next step of the final gate.
 
 ## The ticket
 
-The pass is one ticket of the chunk loop, alone in its batch, and the scanner is its executor. Batch, rework,
-evaluator, merge, integration gate and `--resume` work as for any ticket, except:
+The pass is a ticket like any other, alone in its batch, with the scanner as its executor. All that differs:
 
 1. **Ticket.** Write `tickets/<nn>-simplify.md` from GOAL to CRITERIA of the block below, add it to `state.json`
    with `touches` = the directories of the range, and record `final.simplify` = `<nn>: running`.
-2. **Brief.** The executor template of `briefs.md` with the block below in place of its part from GOAL to
-   BOUNDARIES; its `[expensive full gate:]` lines stay under CRITERIA. No `[stryker:]` block: every commit brings
-   a break of its own.
+2. **Brief.** The executor template with the block below in place of its part from GOAL to BOUNDARIES; its
+   `[expensive full gate:]` lines stay under CRITERIA.
 3. **Start.** `--model opus --effort xhigh`: no command can say that the search is finished, so the effort
    decides how far it goes.
-4. **Evaluator.** At `mandatory` depth, whatever the area map says: a behaviour that went away turns no criterion
-   of the spec red.
-5. **End.** Record `final.simplify` = `<nn>: done, <n> landed, <m> for the owner`.
-   - `STATUS: DONE` with no commit: the ticket is `passed` with nothing to merge. Remove its child worktree now,
-     because the next session would read it as debris and start the ticket again.
-   - `blocked`: record `<nn>: dropped, <why>` and take the next step; the feature is complete without this ticket.
+4. **Evaluator.** `mandatory` depth. `Objective evidence` names the scan report, and in every round, a re-probe
+   too, its CRITERIA are those of the block with this line: "First read and run both scripts of each row, outside
+   the time limit, and leave none unchecked. One that is missing, does not run or proves less than its row says is
+   a BLOCKER with that run as REPRO."
+5. **Rework.** Add to FIX of the rework and handoff blocks: "A simplification that does not hold leaves by
+   `git revert` with a conventional title, the later ones that build on it first, and no fixup: one that empties
+   its commit stops the autosquash. After a fixup or a revert, prove each row whose code it touches again on the
+   new head, under a new number."
+6. **End.** When the batch is closed, record `final.simplify` = `<nn>: done, <n> landed, <m> for the owner`,
+   counted in the last report.
+   - `STATUS: DONE`, and `git diff --quiet <feature tip> HEAD` in the child exits 0: nothing lands. The ticket is
+     `passed` and its batch closed without steps 4 to 8 and the integration gate, because the feature branch did
+     not move. Release the scanner, and close its PR when it has one.
+   - `blocked`: record `<nn>: dropped, <why>` and go on, because the feature is complete without this ticket.
 
 ```
-GOAL: the production code that `git diff origin/<base>...HEAD -- <pathspecs>` adds does the same, and its reader
-  holds less to follow it: fewer steps, reads, types or branches. That is the measure, and the line count is not.
+GOAL: the production code that `git diff <merge base>..<feature tip> -- <pathspecs>` adds does the same, and its
+  reader holds less to follow it: fewer steps, reads, types or branches. That is the measure, not the line count.
   A real one, whether a job is alive:
     before  const job = await queue.getJob(id); if (job === undefined) return false;
             return ALIVE_STATES.has(await job.getState());
     after   return ALIVE_STATES.has(await queue.getJobState(id));
   The library answers `unknown` for a missing job, so one read and one branch go away.
-GUARANTEE: after each commit the same input gives the same rows, outside calls, errors and logs, in the same
-  order.   THREAT: drift
-METHOD: read every file of that range, and the callers of what you change. You judge what is simpler here. A
-  feature that was built ticket by ticket often keeps
+GUARANTEE: after each commit the same input gives the same results, rows, effects outside, errors and logs, in the
+  same order. A read alone is no effect: it may go when nothing changes without it, also when it fails.
+  THREAT: drift
+METHOD: read every file of that range, and the callers of what you change. Such a feature often keeps
   - a value that is read, searched or checked again although the caller has it;
-  - a lock, a query or a call whose result decides nothing;
+  - a query or a call whose result decides nothing;
   - a guard or a throw for a state that nothing produces: give each producer of the input as path:line;
   - a function, a type, a parameter or a union member that only passes a value on;
-  - two functions or two branches that do the same;
-  - an intermediate type that a plain value or an early return replaces.
-  Take them one at a time, each on top of the proven ones: one simplification, one `refactor(<scope>): …`
-  commit, so that one that fails later leaves without the others. Open the draft PR with the first commit and
-  push each next one, so that a stopped scan keeps its work.
+  - two functions or two branches that do the same.
+  Take them one at a time, each on top of the proven ones: one simplification, one `refactor` commit, so that one
+  can leave without the others. Push each commit and write its row at once: a stopped scan goes on from them.
 SEAMS (the evaluator gets this block word for word and probes both edges of each seam):
-  - order: passes a change that no consumer sees; refuses a clock, a row or an answer that is now read on the
-    other side of an effect (a start time taken after the status write instead of before it);
+  - order: passes a moved read that gives the same value; refuses one that gives another value on the other side
+    of an effect (a start time taken after the status write instead of before it);
+  - two sessions: passes a removed or moved lock, transaction or check of the state when SAME ran two sessions at
+    that place in both orders; refuses it without that run, because a lock keeps writers in order although nobody
+    reads its result;
   - tests: passes a test rewritten for the new form that goes red on the break it caught before; refuses a
     removed test whose break turns nothing red now.
 
 PROOF — a commit lands only with all three, because no criterion of the spec goes red when a behaviour is lost:
-  1. SAME: one probe runs the old and the new code on the same input, over each state that reaches the changed
-     lines, and prints equal results (for the job above: 12 kinds of jobs on a real Redis).
+  1. SAME: one probe runs the code before and after the commit on the same input, over each state that reaches the
+     changed lines, and gets equal results (for the job above: 12 kinds of jobs on a real Redis).
   2. BREAK: with the new code broken on purpose at the changed place (the write dropped, the condition
-     inverted), a test of the repository goes red. When none does, add that test to the commit and see it red.
+     inverted), a green test of the repository fails on its assertion. When none does, add that test to the
+     commit. For a removed test, take the break that it caught.
   3. GATE: <gate scoped> is green.
-  Keep the probes and the breaks as files in <run dir>/reports/<nn>-proofs/<number>/: the evaluator runs them
-  again.
-A REMOVED TEST is a finding of its own: name the test, the break that it caught, and the test that goes red on
-  that break now. Without such a test the removed one stays, because its protection would be lost unseen.
-WHAT LANDS: a simplification with this proof that keeps every behaviour and every settled name (UNCLEAR CODE,
-  below). Each other one is an entry under NEEDS THE OWNER without a commit, because the owner decides what the
-  product does. A real one: a check that saves two requests, but without it a run ends differently when the node fails.
+  N is the number of the row. SAME is `<run dir>/reports/<nn>-proofs/N-same.sh` and BREAK is `N-break.sh` beside
+  it: each works on copies outside the worktree (`git archive <sha>`) and exits 0 only when its proof holds.
+WHAT LANDS: a simplification with this proof that keeps every behaviour and every name under SETTLED of this brief.
+  One that changes either, that no run can prove, or that needs a new dependency, table, lint rule or disable
+  directive goes under NEEDS THE OWNER without a commit, when its gain is worth a decision. A real one: a check
+  that saves two requests, but without it a run ends differently when the node fails.
 
 CRITERIA:
-  - each probe prints equal results on the parent of its commit and on the commit → <its command>
-  - each break turns its test red → <its command>
-  - each removed test has a test that goes red on its break → <its command>
+  - each simplification that is still on the branch has one row in the report, and both scripts of it exit 0
+    → `bash <run dir>/reports/<nn>-proofs/N-same.sh`, `bash <run dir>/reports/<nn>-proofs/N-break.sh`
   - <gate scoped> is green on the last commit
-BOUNDARIES: code outside the range, except a caller that a change forces. A simplification that needs a new
-  dependency, table, lint rule or disable directive goes to NEEDS THE OWNER, who carries it afterwards.
+BOUNDARIES: code outside the range, except the callers and the tests of what you change.
 
-REPORT, besides the lines below. Write each row when it is proven:
-  - a table: number | path:line on the SHA the scan started from | what a reader no longer holds, in one
-    sentence | lines before → after | commit;
-  - for each row: the code before and after, why the old code was there, SAME and BREAK with command and output;
-  - REMOVED TESTS, or `none`;
-  - NEEDS THE OWNER, or `none`: the most useful first, each with what gets simpler, the code before and after, and
-    what changes or which proof is missing;
-  - DROPPED, or `none`: what a run refuted, one line each.
-  Nothing landed: STATUS: DONE with these lists, and no PR.
-REWORK: a simplification that does not hold leaves by `git revert`, titled `revert(<scope>): …`. A fixup that
-  empties its commit stops the coordinator's autosquash.
+THE REPORT also holds these lists, whole in every round and as they stand then:
+  - a table: N | path:line on <feature tip> | what a reader no longer holds, in one sentence | commit;
+    then for each row the code before and after, why the old code was there, and both outputs;
+  - REMOVED TESTS, or `none`: the code of each, the break that it caught, the test that goes red on it now;
+  - NEEDS THE OWNER, or `none`: the most useful first, each with the code before and after, what gets simpler,
+    and what changes or which proof is missing.
+  Nothing landed: STATUS: DONE with these lists, no push and no PR.
 ```
