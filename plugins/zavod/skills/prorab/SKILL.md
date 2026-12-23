@@ -735,9 +735,9 @@ without a rotation.
    worker with the handoff block, as round 3 does. Round 3 is a **fresh** worker with the full brief plus
    the handoff block, and the old one is released. Findings that
    repeat the previous round's in substance are "beyond the method" (transition table), not a fourth try of
-   the same. Otherwise `blocked` after round 3; rework blocks only on an unfixed `BLOCKER` or a red gate, and
-   never on unclear code alone: that is accepted and goes into the report with its `PLAIN`, because the owner
-   settles a name in a minute.
+   the same. Otherwise `blocked` after round 3; rework blocks only on an unfixed `BLOCKER` or a red gate. When
+   unclear code is all that is left, accept the ticket and put the finding with its `PLAIN` into the report: the
+   owner settles a name in a minute, and a blocked ticket would stop its dependants for it.
 8. **Accept** — with the PR's CI green when it has one (step 4): `gh pr ready <n>`. Every commit of the PR lands on the base
    branch as it is: the repositories allow no squash and no merge commit. So fold the fix commits first, in
    the child worktree once its executor has reported: `git fetch origin <feature branch> &&
@@ -792,8 +792,9 @@ orca orchestration worker-start --spec-file <repair brief path> --task-title "<b
 The end of each step below is a rotation point (The coordinator's context): count the compactions there.
 Record each finished step in `final` of `state.json`.
 
-1. **Simplify** — first, so that the full gate and the review judge the final code. A light run and a
-   one-ticket spec skip it: `final.simplify` = `off: light` or `off: one ticket`. In every other run read
+1. **Simplify** — first, so that the full gate and the review judge the final code. The pass finds what one
+   ticket left behind for the next, so a one-ticket spec has nothing for it, and a light run saves its cost:
+   record `final.simplify` = `off: one ticket` or `off: light`. In every other run read
    [`references/simplify.md`](references/simplify.md) now: it holds the size that a feature needs for the
    pass, and the pass itself, one more ticket of the chunk loop whose executor finds simplifications and
    proves each by a run.
@@ -1033,7 +1034,8 @@ file, a custom), and the run settles it: another method, another place, a droppe
 rule. You decide without the owner, and the owner learns it from the report, not from a review of the code.
 Take the option whose code keeps what the rule protects. Green lint does not prove that: a list of zero or one
 item that a processor maps over is the `if` its lint forbids. An unclear-code finding whose `PLAIN` the rule
-forbids too is a collision: settle it before the rework or repair brief. Record each collision under `deviations` with
+forbids too is a collision: settle it before the rework or repair brief, so that the worker gets one answer and
+not two rules that fight. Record each collision under `deviations` with
 `kind: rule` (`references/state.md`) in the same step as the decision, whoever found it: a `BLOCKED-PLAN`, a line
 of an executor's report, an evaluator, a review, or you while planning. `bypass: true` marks a decision whose
 code still does the forbidden thing in another form. A decision repeated in the next ticket is added to

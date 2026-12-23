@@ -2,7 +2,7 @@
 
 The first step of the final gate reads this file. Tickets land one at a time, so the feature keeps a guard, a
 type or a second read that only an earlier ticket needed, and no ticket's diff shows it. The pass is one agent
-that reads the whole range and proves each simplification by a run; no second model checks its list.
+that reads the whole range and proves each simplification by a run. The run is the judge, so one model is enough.
 
 ## Does it run
 
@@ -39,10 +39,16 @@ evaluator, merge, integration gate and `--resume` work as for any ticket, except
 
 ```
 GOAL: the production code that `git diff origin/<base>...HEAD -- <pathspecs>` adds does the same, and its reader
-  holds less: fewer steps, reads, types or branches. Fewer lines alone is no reason; a denser line is worse.
+  holds less to follow it: fewer steps, reads, types or branches. That is the measure, and the line count is not.
+  A real one, whether a job is alive:
+    before  const job = await queue.getJob(id); if (job === undefined) return false;
+            return ALIVE_STATES.has(await job.getState());
+    after   return ALIVE_STATES.has(await queue.getJobState(id));
+  The library answers `unknown` for a missing job, so one read and one branch go away.
 GUARANTEE: after each commit the same input gives the same rows, outside calls, errors and logs, in the same
   order.   THREAT: drift
-METHOD: read every file of that range, and the callers of what you change. Look for
+METHOD: read every file of that range, and the callers of what you change. You judge what is simpler here. A
+  feature that was built ticket by ticket often keeps
   - a value that is read, searched or checked again although the caller has it;
   - a lock, a query or a call whose result decides nothing;
   - a guard or a throw for a state that nothing produces: give each producer of the input as path:line;
@@ -50,33 +56,35 @@ METHOD: read every file of that range, and the callers of what you change. Look 
   - two functions or two branches that do the same;
   - an intermediate type that a plain value or an early return replaces.
   Take them one at a time, each on top of the proven ones: one simplification, one `refactor(<scope>): …`
-  commit. Open the draft PR with the first commit and push each next one, so a stopped scan keeps its work.
+  commit, so that one that fails later leaves without the others. Open the draft PR with the first commit and
+  push each next one, so that a stopped scan keeps its work.
 SEAMS (the evaluator gets this block word for word and probes both edges of each seam):
   - order: passes a change that no consumer sees; refuses a clock, a row or an answer that is now read on the
     other side of an effect (a start time taken after the status write instead of before it);
   - tests: passes a test rewritten for the new form that goes red on the break it caught before; refuses a
     removed test whose break turns nothing red now.
 
-PROOF — each commit has all three, or it does not land:
+PROOF — a commit lands only with all three, because no criterion of the spec goes red when a behaviour is lost:
   1. SAME: one probe runs the old and the new code on the same input, over each state that reaches the changed
-     lines, and prints equal results.
+     lines, and prints equal results (for the job above: 12 kinds of jobs on a real Redis).
   2. BREAK: with the new code broken on purpose at the changed place (the write dropped, the condition
      inverted), a test of the repository goes red. When none does, add that test to the commit and see it red.
   3. GATE: <gate scoped> is green.
   Keep the probes and the breaks as files in <run dir>/reports/<nn>-proofs/<number>/: the evaluator runs them
   again.
 A REMOVED TEST is a finding of its own: name the test, the break that it caught, and the test that goes red on
-  that break now. Without such a test, the removed one stays.
-WHAT LANDS: a simplification with this proof that changes no behaviour and no settled name (UNCLEAR CODE, below).
-  Each other one is an entry under NEEDS THE OWNER and has no commit.
+  that break now. Without such a test the removed one stays, because its protection would be lost unseen.
+WHAT LANDS: a simplification with this proof that keeps every behaviour and every settled name (UNCLEAR CODE,
+  below). Each other one is an entry under NEEDS THE OWNER without a commit, because the owner decides what the
+  product does. A real one: a check that saves two requests, but without it a run ends differently when the node fails.
 
 CRITERIA:
   - each probe prints equal results on the parent of its commit and on the commit → <its command>
   - each break turns its test red → <its command>
   - each removed test has a test that goes red on its break → <its command>
   - <gate scoped> is green on the last commit
-BOUNDARIES: code outside the range, except a caller that a change forces. No new dependency, table, lint rule or
-  disable directive, and no code for an accepted risk.
+BOUNDARIES: code outside the range, except a caller that a change forces. A simplification that needs a new
+  dependency, table, lint rule or disable directive goes to NEEDS THE OWNER, who carries it afterwards.
 
 REPORT, besides the lines below. Write each row when it is proven:
   - a table: number | path:line on the SHA the scan started from | what a reader no longer holds, in one

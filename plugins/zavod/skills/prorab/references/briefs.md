@@ -84,7 +84,7 @@ RULES:
   - before the code, read the repository instructions for the areas you touch: <rule files>;
   - search the codebase before deciding something is not implemented;
   - <repository customs: language of sources, comments, naming, forbidden practices>;
-  - your code is judged by this block too: <the UNCLEAR CODE block>
+  - your code is read with this block before it lands, so write for its reader: <the UNCLEAR CODE block>
   - no branch, layer or test for an improbable case whose failure cannot cause the harm the guarantee
     names; the code base does not grow for a case that costs nothing;
   - no plan identifiers (ticket numbers, criterion ids) in the names of code or tests;
@@ -234,25 +234,40 @@ side. This is the one time you may run `git merge`.
 ## Unclear code — one block for the executor, the evaluator and the standards review
 
 `<the UNCLEAR CODE block>` in a template is this text, word for word. The coordinator fills its slot from
-`owner`, the decisions of the spec, and the `kind: rule` records of `state.json` with `bypass: false`. A
-bypass stays a finding, and a name that only stands in a code example of the spec is not confirmed.
+`owner`, the decisions of the spec, and the `kind: rule` records of `state.json` with `bypass: false`: a bypass
+waits for the owner, so a review may still raise it. A name is confirmed when the owner chose the name itself;
+one that only stands in a code example of the spec is open.
 
 ```
-UNCLEAR CODE — each of these three classes costs a repair, because a reader pays for it at every later change:
+UNCLEAR CODE — the result: a reader who knows the domain and not this change understands each new name where the
+  code calls it, and finds every rule of the repository kept in the plainest form. Each miss is paid for at every
+  later change, so a finding of these three classes costs a repair:
   1. A name that fails the call test. Take each function, method and member of a `kind` that the change adds
-     where the code uses it, the call with its receiver and arguments. Before you open the body, say in one
-     sentence what happens and to which thing. The name fails when you cannot finish the sentence
-     (`applyNext(item)`: the next what?), or when the main effect of the body is another one (`loadOrder`
-     charges the card). A guard, a limit, an error or a side path that the name leaves out is no failure.
+     where the code uses it, with its receiver and arguments. Before you open the body, say in one sentence what
+     happens and to which thing: the call is all that its reader has. The name fails when the sentence leaves a
+     question open, or when the body mainly does another thing.
   2. A break of a written rule of the repository about names or simple code.
-  3. Code that does what a rule or a lint restriction forbids, in another form. Green lint does not decide it.
+  3. Code that lint accepts and that does in another form what a rule or a lint restriction forbids. Take the
+     restrictions that lint puts on each changed file, say what each one protects for the reader, and see if the
+     change still gives it.
+  You judge each case. Where the line is, from real reviews:
+  - `startNext()` fails: the next what? It starts a timer until a status changes: `startStatusChangeTimer()`.
+  - `prepareBump(status)` fails: what is prepared, and what is bumped? It signs the transaction again with a higher
+    fee: `signBumpedTransaction(status)`.
+  - `closeSession(id)` fails: it disconnects the sockets, and the session stays open: `closeSessionSockets(id)`.
+  - `revokeApiKey(id)` passes: it also refuses a key that is revoked already, but the sentence is true
+    without that guard.
+  - `Array.fromAsync(service.listOpenPages())`, where lint forbids a loop, is class 3: the loop moved into a
+    generator, and the reader has one more place to open. Plain is the loop.
+  Everything else about names and form is taste and stays minor: a better word for a name that passes, the name of
+  a type, a field or a constant that keeps the written rules, a file placement, a length. The owner still reads it,
+  and a repair for it costs more than it gives.
   A finding gives WHERE (path:line and the line itself), WHY (what the name promises against what the body
   does, or the rule as path:line) and PLAIN (the better name or the plain code; when the rule forbids that
-  code too, say so). Only the next line settles one; the spec, a ticket or another line of this brief that
-  has the name or the form does not.
+  code too, say so).
   SETTLED: <a name the owner confirmed, a rule collision the run solved — each with its source, or "none">
-  Taste is not unclear code: a name that passes the call test although you know a better one, the name of a
-  type, a field or a constant that breaks no written rule, a file placement, a length.
+  These were weighed already and are closed. A name or a form that only the spec, a ticket or another line of this
+  brief has is open: it was written before the code, and nobody has read it at its call.
 ```
 
 ## Evaluator
@@ -337,8 +352,8 @@ METHOD — one pass at the depth above, not a first finding and not an open-ende
      findings, each judged again on the full repaired head, and the repair delta checked for new ones. One short pass; the probes stay the main work, and it does not count
      against the probe budget. Its proven findings are `BLOCKER [architecture]` rows of the table, its GAP
      lines are GAP lines.
-  4. UNCLEAR CODE, at complete or bounded depth: one pass over the diff by its block, outside the probe
-     budget. Each finding is a `BLOCKER [unclear]` row: a rename costs least before the merge.
+  4. UNCLEAR CODE, at complete or bounded depth: one pass over the diff for each of its three classes, outside
+     the probe budget. Each finding is a `BLOCKER [unclear]` row: a rename costs least before the merge.
   5. Report the table `row → probe → what went red`, including the rows caught by nothing. A budget spent
      is a verdict: stop and report.
   At re-probe depth, the table is the previous findings, one row each: fixed (the finding's own commands
