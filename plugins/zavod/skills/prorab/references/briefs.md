@@ -139,7 +139,9 @@ REPORT — the file is the report; your message is three lines at most.
   file: <report path>                        ← this exact path
   first line: STATUS: DONE | NO-COMMIT | BLOCKED-PLAN | NEEDS-INPUT
   body: commit SHAs; PR number; each check command and its actual output (the only proof); deviations from
-        the goal; out-of-scope findings; the merge danger of your diff, two lines:
+        the goal; `RULE COLLISION:` — one line for each repository rule that made you write the code another
+        way than the plan or the simplest code: the rule as path:line, what you wrote, where; `none` without
+        one; out-of-scope findings; the merge danger of your diff, two lines:
           DOOR: two-way | one-way — you can walk back through a two-way door, not through a one-way
                 one. A destructive action or a hard-to-reverse decision is one-way: name what a revert
                 of this PR does not undo, with file:line.

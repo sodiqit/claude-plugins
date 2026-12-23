@@ -18,15 +18,16 @@ spec issue stayed empty; at the top, one to a line, the block showed the PR.
 Then the sections, in this order. A section with nothing to say is absent.
 
 1. `**For the owner:**` — one line that counts what the owner must do or decide below: the door, the
-   actions before the first release, the decisions.
+   actions before the first release, the decisions, and the number of rule collisions the run settled by itself.
 2. `## Summary` — the worker's block, verbatim.
 3. `## Tickets` — one line for each ticket: the issue number, the title, the PR and the merge SHA. No
    `Closes` here: the closing lines are at the top.
 4. `## Merge danger` — the worker's block, verbatim: one list of the dangers. The manual tail lives here:
    an action of the owner sits in the item of its danger, and an action the profile's manual tail adds
    becomes an item of that list.
-5. `## Decisions` — each deviation from the plan and each assumption the run made for the owner; a light
-   run says so here.
+5. `## Decisions` — first each `kind: rule` record of `deviations`: the rule, what the plan wanted, what the run
+   decided by itself, the option not taken, and "the rule is bypassed" when `bypass` is true. Then each other
+   deviation from the plan and each assumption the run made for the owner; a light run says so here.
 6. `## Checks` — the SHA, the gate commands, the counts.
 7. A section of the project's own, under its own name, for a matter none of the above holds.
 
