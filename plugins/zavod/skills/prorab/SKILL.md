@@ -408,9 +408,9 @@ without a rotation.
      --setup run --agent claude --model <sonnet|opus> --effort medium --timeout-ms 1800000 --json
    ```
 
-   Effort is `medium` for both models, as for every role in this skill except the evaluator at `mandatory`
-   depth, which runs at `high`; elsewhere `high` only when a flag names it (owner's choice: `high` burns
-   tokens). Orca takes no `--model` or `--effort` with `--terminal`, so a rework
+   Effort is `medium` for both models, as for every role in this skill except two: the evaluator at
+   `mandatory` depth runs at `high`, the scanner of the simplify pass at `xhigh`; elsewhere `high` only when a
+   flag names it (owner's choice: `high` burns tokens). Orca takes no `--model` or `--effort` with `--terminal`, so a rework
    round in the same terminal keeps the first launch's effort: r1 decides it for every round. A fresh worker
    for a later round gets the same pair again.
 
@@ -792,7 +792,12 @@ orca orchestration worker-start --spec-file <repair brief path> --task-title "<b
 The end of each step below is a rotation point (The coordinator's context): count the compactions there.
 Record each finished step in `final` of `state.json`.
 
-1. The **full gate** on a clean feature worktree — every gate the rules name, including an expensive one
+1. **Simplify** — first, so that the full gate and the review judge the final code. A light run and a
+   one-ticket spec skip it: `final.simplify` = `off: light` or `off: one ticket`. In every other run read
+   [`references/simplify.md`](references/simplify.md) now: it holds the size that a feature needs for the
+   pass, and the pass itself, one more ticket of the chunk loop whose executor finds simplifications and
+   proves each by a run.
+2. The **full gate** on a clean feature worktree — every gate the rules name, including an expensive one
    that was skipped per chunk. Every child worktree is a merged ticket's (kept for its card) or a
    `blocked` one's, and none holds uncommitted work. When the profile picks the run by the affected
    projects, the pick is a union: every row that matches adds its run, and one change can need several.
@@ -800,7 +805,7 @@ Record each finished step in `final` of `state.json`.
    out the api-only tests does not prove a backend change. When the table and the change disagree, run
    more, and report the table as a finding against the profile. Each attempt of the full gate, a rerun after
    a repair included, saves its whole output to `reports/final-gate-r<n>.txt`, `<n>` counting from 1.
-2. **Review** — three review workers in the feature worktree, started at once through Orca over
+3. **Review** — three review workers in the feature worktree, started at once through Orca over
    `origin/<base>..HEAD` with the spec as the originating document, one per axis (`references/briefs.md`,
    Review workers): **spec** and **standards** each call the Skill tool with "code-review" for their one axis, **architecture**
    calls it with "architecture-review" in Change mode. Each brief names the rule files of the area map for the
@@ -838,9 +843,9 @@ Record each finished step in `final` of `state.json`.
    CLAUDE_SKILL_DIR set to `${CLAUDE_SKILL_DIR}/../<skill>` in every shell that runs one of its scripts. When
    the profile or the rules name another review workflow, its own instructions are the fallback of its axes
    (`references/briefs.md`, Review workers).
-3. **Completeness** — the spec against the merged tickets: an item no ticket covers becomes a synthesized
+4. **Completeness** — the spec against the merged tickets: an item no ticket covers becomes a synthesized
    ticket and goes through the normal loop. Writing it in outside the loop is not allowed.
-4. **Summary** — once the range is final (the review's repair has landed, completeness added nothing), one
+5. **Summary** — once the range is final (the review's repair has landed, completeness added nothing), one
    summary worker in the feature worktree over `origin/<base>..HEAD`, read-only, briefed from
    `references/briefs.md`: `worker-start --spec-file <summary brief path> --task-title "final summary"
    --worktree current --agent claude --model opus --effort medium --json`. Report to
@@ -850,7 +855,7 @@ Record each finished step in `final` of `state.json`.
    and a `WEB UI:` line in the report; the slider waits for Delivery (PR artifacts). The step is done
    when `reports/final-summary.md` passes the report check, and, with `repo.artifacts` set, that JSON
    exists.
-5. Parent card: `--workspace-status in-review --comment "<N>/<N> merged · gate green · report <path>"`.
+6. Parent card: `--workspace-status in-review --comment "<N>/<N> merged · gate green · report <path>"`.
    A spec that is a GitHub issue moves to `In Review` on its board (The board, above).
 
 ## Light mode (`--light`)
@@ -891,6 +896,8 @@ the PR right after it, in the same turn. The owner judges the run on the PR's re
 - tickets → PRs → merge SHAs → criterion statuses; who judged each round of each ticket; which tickets
   ran in which batch; any `blocked` ticket with its worktree path and PR;
 - **deviations from the plan** — mandatory when there was one, otherwise the line "no deviations";
+- **the simplify pass** — `final.simplify` in one line; when it ran, the `NEEDS THE OWNER` and `REMOVED TESTS`
+  entries of its scan report, verbatim with the code before and after;
 - gaps carried, out-of-scope findings, the manual tail (deploys, stand checks) the rules call non-automatable.
 
 Then read [`references/pr-body.md`](references/pr-body.md) — it lists the sections of the body and the
@@ -1059,7 +1066,7 @@ does not have. So:
    the three lists that otherwise live only in your chat — `owner`, `lessons` and `open`.
 2. Write `handoff`: the time, the compaction count, your own terminal (`$ORCA_TERMINAL_HANDLE`, or `null` when you run as an Orca chat), the `HEAD`
    the gate was green on, and `next` — the one action the successor starts with, named so that it needs no
-   question: "assemble batch 3 (tickets 05, 06)", "final gate step 2: start the review".
+   question: "assemble batch 3 (tickets 05, 06)", "final gate: start the review".
 3. Start the successor with the `brain` of `state.json` ([Brain launch](#brain-launch)) and end the turn
    saying nothing more:
 

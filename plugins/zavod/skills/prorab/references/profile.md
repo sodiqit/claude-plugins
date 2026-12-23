@@ -31,6 +31,7 @@ Revision <date> · derived from <the rule files and measurements it was built fr
 | evaluator | <agent value for the ticket evaluators, `<agent>[:<model>][:<effort>]`; optional> | owner decision |
 | reviewer | <agent value for the code reviews; optional> | owner decision |
 | mutation | `stryker <command that takes --base=<base>>` \| `manual`; omitted means `manual` | owner decision |
+| simplify | `<git pathspecs of the backend production code> over <added lines>` \| `off`; omitted: the backend rows of the area map, over 1000 | owner decision |
 | ci | <which PRs the CI runs on: every PR \| only the PR into the base branch \| none; whether it skips a draft> | <workflow file> |
 | delivery | <where the final PR goes, its rules> | … |
 | artifacts | `<absolute path of the pm-kit checkout>` [`data <absolute path of the project's pm-kit data folder>`]; omitted: the pm-kit found through `pm-run-overview` on PATH, data from `PM_DATA_DIR` | owner decision |
@@ -84,6 +85,9 @@ inputs, what is a pass; omit the section when there are none>
   mutates only the changed lines of its scope in a sandbox, and prints a line `mutation: COMPLETE`,
   `NOTHING IN SCOPE`, `INCONCLUSIVE` or `FAILED`; the repository owns the command, its scope and its caps.
   How the run uses it: `SKILL.md`, Mutation mode.
+- `simplify` decides if the simplify pass runs before the final review (`references/simplify.md`). A repository
+  whose backend grows by generated or vendored code sets its own pathspecs, and one that never wants the pass
+  sets `off`.
 - `artifacts` says where the pm-kit bins live: `<kit>/bin/pm-run-overview` and `<kit>/bin/pm-visual-diff`,
   with their formats in `<kit>/docs/artifacts.md`; `data` is the folder whose `pm.json` holds
   `visual_diff.serve`. Without the slot, run `command -v pm-run-overview` first: it prints nothing — the
