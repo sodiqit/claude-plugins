@@ -66,7 +66,9 @@ Dispatch reports it and it passes the report check.
   ],
   "deviations": [
     { "kind": "criterion", "ticket": "03", "criterion": "…", "why": "…", "proof": "…", "confirmed_by": ["<dispatch>", "<dispatch>"] },
-    { "kind": "method", "ticket": "01", "was": "…", "now": "…", "why": "…", "round": 0 }
+    { "kind": "method", "ticket": "01", "was": "…", "now": "…", "why": "…", "round": 0 },
+    { "kind": "rule", "tickets": ["06", "07"], "rule": "<path:line and what it forbids>", "wanted": "…", "decided": "…",
+      "code": "<path:line>", "not_taken": "<the other option and its cost>", "bypass": false }
   ],
   "untested": [
     { "ticket": "05", "what": "<code no automated test reaches>", "reason": "no test", "source": "reports/05-exec-r1.md" },
@@ -126,6 +128,9 @@ lists as empty.
 A `method` deviation is the coordinator's own call (no confirmation, no proof workers): `round: 0` when made
 at initialisation, the round number when made on a "beyond the method" verdict. Conservative answers to
 questions the plan left open go into `notes` (`assumption: …`) and reach the PR body.
+
+A `rule` deviation is a rule collision that the run settled by itself (SKILL.md, Rule collision). It opens the
+delivery report and the `Decisions` of the PR body.
 
 A ticket's `dispatch_id` is the executor's Dispatch: the first one, the round's after a rework, the new one
 from the receipt after a `send` to an executor that had already reported. It is the one Accept and Blocked

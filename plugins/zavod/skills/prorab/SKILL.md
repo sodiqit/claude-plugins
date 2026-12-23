@@ -881,6 +881,9 @@ gate, the integration gate, the deviation protocol, completeness, delivery.
 A green final gate goes straight to the feature PR: post the report in the coordinator turn and create
 the PR right after it, in the same turn. The owner judges the run on the PR's review. The report:
 
+- **rule collisions, first of all** — each `kind: rule` record: the rule in plain words with its path:line,
+  what the plan wanted, what the run decided by itself, where the code is, the option not taken; a
+  `bypass: true` one opens with "the rule is bypassed". None — the line "no rule collisions";
 - the `Summary` and the `Merge danger` blocks, verbatim from `reports/final-summary.md`;
 - tickets → PRs → merge SHAs → criterion statuses; who judged each round of each ticket; which tickets
   ran in which batch; any `blocked` ticket with its worktree path and PR;
@@ -1014,6 +1017,16 @@ the fact and its proof and nothing else — "find a way to execute the plan as w
 the method, or `IMPOSSIBLE` plus proof from the code". `EXECUTABLE` without a method is `IMPOSSIBLE`. Two
 `IMPOSSIBLE` accept the deviation: the criterion becomes `superseded` with a record (what, why, where, who
 confirmed) in `state.json` and in the report; it is never deleted and never turns green.
+
+**Rule collision.** The plan, a brief or the simplest code meets a repository rule (a lint restriction, a rule
+file, a custom), and the run settles it: another method, another place, a dropped criterion, an exception to the
+rule. You decide without the owner, and the owner learns it from the report, not from a review of the code.
+Take the option whose code keeps what the rule protects. Green lint does not prove that: a list of zero or one
+item that a processor maps over is the `if` its lint forbids. Record each collision under `deviations` with
+`kind: rule` (`references/state.md`) in the same step as the decision, whoever found it: a `BLOCKED-PLAN`, a line
+of an executor's report, an evaluator, a review, or you while planning. `bypass: true` marks a decision whose
+code still does the forbidden thing in another form. A decision repeated in the next ticket is added to
+`tickets` of the same record. A collision that also changes a method or a criterion has that record too.
 
 ## The coordinator's context
 
