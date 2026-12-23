@@ -681,8 +681,8 @@ without a rotation.
    of both scripts of each row, where `unchecked:` counts as missing. After a new session of
    the round, each finding of the saved drafts is in the report or has a ruling. Missing items take the
    one follow-up of Reports are files, and its answer is checked the same way. Items still missing go to
-   `untested`. A `PASS` with missing items counts as `GAPS`, but a previous `BLOCKER` with no ruling
-   stays a `BLOCKER`, and a row still without both results is one that only the revert of its commit closes.
+   `untested`. A `PASS` with missing items counts as `GAPS`, but a previous `BLOCKER` with no ruling stays one, and a row
+   still without both results is a `BLOCKER` under any verdict, without other proof: its simplification is reverted.
 
    | gate  | verdict                       | action                                                          |
    | ----- | ----------------------------- | --------------------------------------------------------------- |

@@ -27,23 +27,23 @@ The pass is a ticket like any other, alone in its batch, with the scanner as its
 2. **Brief.** The executor template with the block below in place of its part from GOAL to BOUNDARIES; its
    `[expensive full gate:]` lines stay under CRITERIA.
 3. **Start.** `--model opus --effort xhigh`: no command can say that the search is finished, so the effort
-   decides how far it goes. A scan that stopped before its first `STATUS: DONE` has no PR and no finding: the fresh
-   scanner gets this brief again, not the handoff block, with these lines: "The commits on <child branch> and
-   <report path of the stopped scan> stand. Copy that report into yours, drop what is not committed, prove or revert
-   a commit that has no row, and go on from the next free number until the whole range is read."
+   decides how far it goes. A scan that stopped before its first `STATUS: DONE` goes on from this brief, not the
+   handoff block, with these lines: "The commits on <child branch> and <report path of the stopped scan> stand;
+   reuse an open PR. Copy that report with its NEEDS THE OWNER, drop a row without a commit, prove or revert a commit
+   without a row, and go on from the next free number until the whole range is read."
 4. **Evaluator.** `mandatory` depth. `Objective evidence` names the scan report, CRITERIA are those of the block,
    and DEPTH of every round, a re-probe too, starts with: "First, outside the time limit, read and run both scripts
-   of each simplification on the branch, and report both results under the number of its row. One that is missing,
-   does not run or proves less than its row says is a BLOCKER with that run as REPRO."
-5. **Rework.** Add to FIX of the rework and handoff blocks: "A simplification that does not hold leaves by
-   `git revert` with a conventional title, the later ones that build on it first, and no fixup: one that empties
-   its commit stops the autosquash. After a fixup or a revert, prove each row whose code it touches again
-   under a new number, with the new head in place of its commit."
+   of each simplification on the branch, and report both results under its row number. One that is missing, does
+   not run or proves less than its row says is a BLOCKER with that run as REPRO."
+5. **Rework.** The handoff block loses its last sentence, and in FIX of both blocks this replaces the fixup:
+   "the simplification at fault leaves by `git revert` with a conventional title, the later ones that build on it
+   first; its corrected form, a missing test included, is a new simplification under a new number; a wrong title is
+   reworded by a rebase, with the new SHAs in rows and scripts; anything else is a commit without a row,".
 6. **End.** When the batch is closed, record `final.simplify` = `<nn>: done, <n> landed, <m> for the owner`,
    counted in the last report.
    - `STATUS: DONE`, and `git diff --quiet <feature tip> HEAD` in the child exits 0: nothing lands. The ticket is
-     `passed` and its batch closed without steps 4 to 8 and the integration gate, because the feature branch did
-     not move. Release the scanner, and close its PR when it has one.
+     `passed` and its batch closed without steps 4 to 8 and the integration gate. Release the scanner,
+     and close its PR when it has one.
    - `blocked`: record `<nn>: dropped, <why>` and go on, because the feature is complete without this ticket.
 
 ```
@@ -81,9 +81,9 @@ PROOF — a commit lands only with all three, because no criterion of the spec g
      inverted), a green test of the repository fails on its assertion. When none does, add that test to the
      commit. For a removed test, take the break that it caught.
   3. GATE: <gate scoped> is green.
-  N is the number of the row. SAME is `<run dir>/reports/<nn>-proofs/N-same.sh` and BREAK is `N-break.sh` beside
-  it: each works on copies outside the worktree (`git archive` of the commit of the row and of its parent) and
-  exits 0 only when its proof holds.
+  N is the row's number. SAME is `<run dir>/reports/<nn>-proofs/N-same.sh` and BREAK is `N-break.sh` beside
+  it: each works on copies outside the worktree (`git archive` of the row's commit and its parent) and exits 0
+  only when its proof holds.
 WHAT LANDS: a simplification with this proof that keeps every behaviour and every name under SETTLED of this brief.
   One that changes either, that no run can prove, or that needs a new dependency, table, lint rule or disable
   directive goes under NEEDS THE OWNER without a commit, when its gain is worth a decision. A real one: a check
