@@ -12,7 +12,8 @@ git diff --shortstat <merge base>..<feature tip> -- <pathspecs>
 Both ends are SHAs (`git merge-base origin/<base> HEAD` and `HEAD`), because `HEAD` moves during the pass.
 Pathspecs and limit come from `repo.simplify`. When it is `null`, take the directories of the area map that hold
 backend production code, exclude tests, migrations and generated files (`':(exclude,glob)**/__tests__/**'`), use
-the limit 1000, and record that value. Give each path its own pathspec: git knows no `{a,b}` and counts 0 for it.
+the limit 1000, and record that value. Give each path its own pathspec, and one with a wildcard the files under it,
+`'packages/*/src/**'`: for `'packages/*/src'` and for `{a,b}` git counts 0 and reports no error.
 
 More insertions than the limit: go on below. Otherwise, or with `off` or no backend path: record
 `final.simplify` = `off: <the count and the limit, or the reason>` and take the next step of the final gate.
@@ -26,15 +27,18 @@ The pass is a ticket like any other, alone in its batch, with the scanner as its
 2. **Brief.** The executor template with the block below in place of its part from GOAL to BOUNDARIES; its
    `[expensive full gate:]` lines stay under CRITERIA.
 3. **Start.** `--model opus --effort xhigh`: no command can say that the search is finished, so the effort
-   decides how far it goes.
-4. **Evaluator.** `mandatory` depth. `Objective evidence` names the scan report, and in every round, a re-probe
-   too, its CRITERIA are those of the block with this line: "First read and run both scripts of each row, outside
-   the time limit, and leave none unchecked. One that is missing, does not run or proves less than its row says is
-   a BLOCKER with that run as REPRO."
+   decides how far it goes. A scan that stopped before its first `STATUS: DONE` has no PR and no finding: the fresh
+   scanner gets this brief again, not the handoff block, with these lines: "The commits on <child branch> and
+   <report path of the stopped scan> stand. Copy that report into yours, drop what is not committed, prove or revert
+   a commit that has no row, and go on from the next free number until the whole range is read."
+4. **Evaluator.** `mandatory` depth. `Objective evidence` names the scan report, CRITERIA are those of the block,
+   and DEPTH of every round, a re-probe too, starts with: "First, outside the time limit, read and run both scripts
+   of each simplification on the branch, and report both results under the number of its row. One that is missing,
+   does not run or proves less than its row says is a BLOCKER with that run as REPRO."
 5. **Rework.** Add to FIX of the rework and handoff blocks: "A simplification that does not hold leaves by
    `git revert` with a conventional title, the later ones that build on it first, and no fixup: one that empties
-   its commit stops the autosquash. After a fixup or a revert, prove each row whose code it touches again on the
-   new head, under a new number."
+   its commit stops the autosquash. After a fixup or a revert, prove each row whose code it touches again
+   under a new number, with the new head in place of its commit."
 6. **End.** When the batch is closed, record `final.simplify` = `<nn>: done, <n> landed, <m> for the owner`,
    counted in the last report.
    - `STATUS: DONE`, and `git diff --quiet <feature tip> HEAD` in the child exits 0: nothing lands. The ticket is
@@ -78,7 +82,8 @@ PROOF — a commit lands only with all three, because no criterion of the spec g
      commit. For a removed test, take the break that it caught.
   3. GATE: <gate scoped> is green.
   N is the number of the row. SAME is `<run dir>/reports/<nn>-proofs/N-same.sh` and BREAK is `N-break.sh` beside
-  it: each works on copies outside the worktree (`git archive <sha>`) and exits 0 only when its proof holds.
+  it: each works on copies outside the worktree (`git archive` of the commit of the row and of its parent) and
+  exits 0 only when its proof holds.
 WHAT LANDS: a simplification with this proof that keeps every behaviour and every name under SETTLED of this brief.
   One that changes either, that no run can prove, or that needs a new dependency, table, lint rule or disable
   directive goes under NEEDS THE OWNER without a commit, when its gain is worth a decision. A real one: a check

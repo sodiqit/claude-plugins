@@ -196,7 +196,8 @@ Answer each BLOCKER with one of two:
             NOT REPRODUCED — you ran its commands on a clean copy; your exact output;
             ALREADY HELD   — another check goes red on it; the command and its red output;
             OUTSIDE THREAT — a fact with its source on why the change of its MUTATION does not happen;
-            READS RIGHT    — for an [unclear] one: the path:line of the call, body or rule that refutes its WHY.
+            READS RIGHT    — for an [unclear] one: the path:line of the call, body or rule that refutes its WHY;
+            NO PLAIN FORM  — for an [unclear] one: the path:line of the rule that forbids each plain form.
             The next evaluator reruns both sides and rules. A rejected dispute is final: that finding is
             fixed in the next round, not argued again. A dispute without evidence is a FIX you skipped.
 A red gate is never disputed, and neither is a finding marked REJECTED.
@@ -227,7 +228,7 @@ side. This is the one time you may run `git merge`.
 
 `<the UNCLEAR CODE block>` in a template is this text, word for word. The coordinator fills its slot from
 `owner`, the decisions of the spec, and the `kind: rule` records of `state.json` with `bypass: false`: a bypass
-waits for the owner, so a review may still raise it. A name is confirmed when the owner chose the name itself.
+still needs its repair, so a review raises it again. A name is confirmed when the owner chose the name itself.
 
 ```
 UNCLEAR CODE — the result: a reader who knows the domain and not this change understands each new name where the
@@ -251,14 +252,15 @@ UNCLEAR CODE — the result: a reader who knows the domain and not this change u
   - `revokeApiKey(id)` passes: it also refuses a key that is revoked already, but the sentence is true
     without that guard.
   - `Array.fromAsync(service.listOpenPages())`, where lint forbids a loop, is class 3: the loop moved into a
-    generator, and the reader has one more place to open. Plain is the loop.
+    generator, and the reader has one more place to open. Plain is the whole loop in the service, where lint permits it.
   Everything else about names and form stays minor: a better word for a name that passes, also when a written rule
   asks for that word; the name of a type, a field or a constant that keeps the written rules.
   A finding gives WHERE (path:line and the line itself), WHY (what the name promises against what the body
-  does, or the rule as path:line) and PLAIN (the better name or the plain code; when the rule forbids that
-  code too, say so).
+  does, or the rule as path:line) and PLAIN (the better name, or the plainest code that the rules permit, here or in
+  another module; when they permit none, name the rule that forbids each).
   SETTLED: <a name the owner confirmed, a rule collision the run solved — each with its source, or "none">
-  Only this list closes a name or a form. What only the spec, a ticket or KNOWN AND ACCEPTED holds is open.
+  Only this list closes a name or a form. What only the spec, a ticket, KNOWN AND ACCEPTED or a recorded bypass
+  holds is open.
 ```
 
 ## Real input — one block for the evaluator, the repair worker and the reviewers

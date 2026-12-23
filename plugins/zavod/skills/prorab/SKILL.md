@@ -356,7 +356,8 @@ one line in `lessons`, and the run goes on.
 5. Debris: `orca worktree list --json` children of the feature worktree against `state.json`. A chunk whose
    PR is merged, or whose ticket is `passed` or `blocked` — its worktree stays until Cleanup, as the ticket's
    card or its evidence. A chunk with a live dispatch — keep waiting on it. Any other chunk — its worktree is not
-   work in progress: if its pushed branch has commits, the next round is a fresh worker with the handoff block;
+   work in progress: if its pushed branch has commits, the next round is a fresh worker with the handoff block
+   (a simplify scan with no `DONE` yet: as `references/simplify.md` says);
    otherwise `orca worktree rm --worktree id:<wt> --run-hooks --force --json` (a refusing archive hook is waived only
    with `--allow-failed-archive-hook` and only when the diff is not worth keeping; `--force` does not waive
    it), confirmed by `git -C <hub> worktree list`, and the ticket restarts.
@@ -676,17 +677,19 @@ without a rotation.
 6. **Transition.** An evaluator's report goes into the table only after the report check: every item its
    brief requires at its depth has a result or an `unchecked:` line. At complete or bounded depth these are
    the criteria rows and the seams; at re-probe depth, each previous finding and each dispute. At every
-   depth, the architecture result and the result of the brief's `MUTATION` mode. After a new session of
+   depth, the architecture result, the result of the brief's `MUTATION` mode and, in the simplify pass, the results
+   of both scripts of each row, where `unchecked:` counts as missing. After a new session of
    the round, each finding of the saved drafts is in the report or has a ruling. Missing items take the
    one follow-up of Reports are files, and its answer is checked the same way. Items still missing go to
    `untested`. A `PASS` with missing items counts as `GAPS`, but a previous `BLOCKER` with no ruling
-   stays a `BLOCKER`.
+   stays a `BLOCKER`, and a row still without both results is one that only the revert of its commit closes.
 
    | gate  | verdict                       | action                                                          |
    | ----- | ----------------------------- | --------------------------------------------------------------- |
    | red   | any                           | rework — the objective layer outranks the verdict               |
    | green | `BLOCKER`                     | rework                                                          |
    | green | `BLOCKER [unclear]` only      | rework; after round 3 accept, and the report carries it         |
+   | green | `[unclear]`, no legal `PLAIN` | read as `GAPS`: a bypass for the owner (Rule collision, below)  |
    | green | `BLOCKER` missing a field     | read as `GAPS`                                                  |
    | green | `BLOCKER` beyond the method   | supersede the method (below), then one rework                   |
    | green | `GAPS`                        | accept; the gaps go into the report, not into a round           |
@@ -890,8 +893,9 @@ the PR right after it, in the same turn. The owner judges the run on the PR's re
 - tickets → PRs → merge SHAs → criterion statuses; who judged each round of each ticket; which tickets
   ran in which batch; any `blocked` ticket with its worktree path and PR;
 - **deviations from the plan** — mandatory when there was one, otherwise the line "no deviations";
-- **the simplify pass** — `final.simplify` in one line; when it ran, `NEEDS THE OWNER` and `REMOVED TESTS` of its
-  last scan report, verbatim;
+- **the simplify pass** — `final.simplify` in one line; when it ran, from its last scan report, verbatim:
+  `NEEDS THE OWNER`, and `REMOVED TESTS` of a pass that is done. A dropped one removed no test from the feature: give
+  its table as more proposals instead;
 - gaps carried, out-of-scope findings, the manual tail (deploys, stand checks) the rules call non-automatable.
 
 Then read [`references/pr-body.md`](references/pr-body.md) — it lists the sections of the body and the
@@ -1026,9 +1030,11 @@ confirmed) in `state.json` and in the report; it is never deleted and never turn
 file, a custom), and the run settles it: another method, another place, a dropped criterion, an exception to the
 rule. You decide without the owner, and the owner learns it from the report, not from a review of the code.
 Take the option whose code keeps what the rule protects. Green lint does not prove that: a list of zero or one
-item that a processor maps over is the `if` its lint forbids. An unclear-code finding whose `PLAIN` the rule
-forbids too is a collision: settle it before the rework or repair brief, so that the worker gets one answer and
-not two rules that fight. With `bypass: true` nothing is left to repair, and the finding costs no round. Record
+item that a processor maps over is the `if` its lint forbids. Settle a collision before the rework or repair
+brief, so that the worker gets one answer and not two rules that fight. A recorded bypass closes no unclear-code
+finding: while the rules permit a plain form, here or in another module, the worker writes it, and the record then
+gets that form with `bypass: false`. Only when the finding or an upheld dispute shows that they forbid every plain
+form does it go to the owner, with `bypass: true`, and no worker gets it again. Record
 each collision under `deviations` with `kind: rule` (`references/state.md`) in the same step as the decision, whoever found it: a `BLOCKED-PLAN`, a line
 of an executor's report, an evaluator, a review, or you while planning. `bypass: true` marks a decision whose
 code still does the forbidden thing in another form. A decision repeated in the next ticket is added to
