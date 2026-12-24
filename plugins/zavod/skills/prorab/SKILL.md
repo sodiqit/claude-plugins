@@ -694,7 +694,7 @@ without a rotation.
    | green | `BLOCKER` beyond the method   | supersede the method (below), then one rework                   |
    | green | `GAPS`                        | accept; the gaps go into the report, not into a round           |
    | green | `PASS`                        | accept                                                          |
-   | —     | `STATUS: NO-COMMIT`           | another round with the diagnosis, not `blocked`                 |
+   | —     | `STATUS: NO-COMMIT`           | another round with the diagnosis, not `blocked`; unclear-only rework: below |
    | —     | `STATUS: BLOCKED-PLAN`        | the deviation protocol below                                    |
    | —     | `STATUS: NEEDS-INPUT`         | answer from the plan; else decide conservatively and go on      |
 
@@ -702,8 +702,10 @@ without a rotation.
    findings into that rework, beside the other blockers; write the path of the rework brief into the ticket's
    `unclear_rework` together with the decision. After that rework, also one that ended `NO-COMMIT`, and after round
    3, unclear code blocks nothing and goes into no rework brief: a finding still open, a new one, one that the
-   repair caused, one whose dispute was rejected. What the last verdict still holds goes into `notes` and the
-   report with its `WHERE` and `PLAIN`, and the ticket is accepted when nothing else blocks.
+   repair caused, one whose dispute was rejected. When a rework of unclear code alone ends `NO-COMMIT`, no round
+   follows for the diagnosis: read the table with the last verdict and the current gate. What the last verdict
+   still holds goes into `notes` and the report with its `WHERE` and `PLAIN`, and the ticket is accepted when
+   nothing else blocks.
 
    **Beyond the method** — the finding closes only by an approach the ticket did not prescribe, or it is
    the previous round's finding one level down (the same root cause, a different path), or it is the second
