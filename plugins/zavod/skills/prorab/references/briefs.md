@@ -198,8 +198,8 @@ Answer each BLOCKER with one of two:
             OUTSIDE THREAT — a fact with its source on why the change of its MUTATION does not happen;
             READS RIGHT    — for an [unclear] one: the path:line of the call, body or rule that refutes its WHY;
             NO PLAIN FORM  — for an [unclear] one: the path:line of the rule that forbids each plain form.
-            The next evaluator reruns both sides and rules. A rejected dispute is final: that finding is
-            fixed in the next round, not argued again. A dispute without evidence is a FIX you skipped.
+            The next evaluator reruns both sides and rules. A rejected dispute is final: the finding
+            stands and is not argued again. A dispute without evidence is a FIX you skipped.
 A red gate is never disputed, and neither is a finding marked REJECTED.
 [stryker:] After the FIX commits, before the push, run the CHECK BEFORE HAND-IN of <round-1 brief path>
   again, with <mutation file path r+1>. A round of disputes only skips it.

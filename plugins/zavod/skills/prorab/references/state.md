@@ -59,7 +59,7 @@ Dispatch reports it and it passes the report check.
       "guarantee": "…one sentence…", "threat": "drift|adversarial", "method": "…the approach in force…",
       "seams": ["<seam>: passes …; refuses …"],
       "criteria": [ { "text": "…", "cmd": "<scoped command, short output>", "status": "failing|passed|superseded", "evidence": "" } ],
-      "status": "failing|in_progress|objective_passed|passed|blocked", "rounds": 0,
+      "status": "failing|in_progress|objective_passed|passed|blocked", "rounds": 0, "unclear_rework": null,
       "task_id": "", "dispatch_id": "", "terminal": "", "worktree_id": "", "worktree": "", "branch": "",
       "pr": null, "merge_sha": "", "batch": 0, "notes": [],
       "eval": { "task_id": "", "dispatch_id": "", "launch": "--agent codex --model <id> --effort <level>",
@@ -139,6 +139,10 @@ A ticket's `dispatch_id` is the executor's Dispatch: the first one, the round's 
 from the receipt after a `send` to an executor that had already reported. It is the one Accept and Blocked
 release. `terminal` is the executor's terminal, the one a rework round reuses. Both are written when the
 receipt arrives, before anything else happens.
+
+`unclear_rework` is the path of the one rework brief that carries the ticket's unclear code (SKILL.md, step 6),
+`null` while the ticket still has that rework. A fresh worker in place of a lost one gets the same findings. In a
+state that lacks the field, the ticket's rework briefs tell.
 
 `eval` is the current evaluator of the round, and the executor's fields stay as they are while it runs.
 Its start writes `task_id`, `dispatch_id`, `launch` (the agent flags of that start), `session: 1` and

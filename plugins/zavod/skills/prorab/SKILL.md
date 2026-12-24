@@ -601,7 +601,7 @@ without a rotation.
    boundaries the testing rule names (zero, one, maximum, around a threshold) where they exist; what the
    budget leaves is the evaluator's own — anything the diff makes it suspect, a mutation of a throwaway copy
    included. The search is not narrowed, the verdict is: whatever it finds is reported, and only a
-   **reproduced**, **proven architecture** or **unclear code** finding costs a round. The evaluator calls the
+   **reproduced**, **proven architecture** or **unclear code** finding can cost a round. The evaluator calls the
    Skill tool with "architecture-review" itself, in Change mode, at every depth that has an evaluator, re-probe
    included: one short pass beside the probes, which stay the main work. Its depth is the profile's area-map `Evaluator` column, and the
    brief states it:
@@ -688,7 +688,7 @@ without a rotation.
    | ----- | ----------------------------- | --------------------------------------------------------------- |
    | red   | any                           | rework — the objective layer outranks the verdict               |
    | green | `BLOCKER`                     | rework                                                          |
-   | green | `BLOCKER [unclear]` only      | rework; after round 3 accept, and the report carries it         |
+   | green | `BLOCKER [unclear]` only      | the first time rework, later accept (Unclear code, below)       |
    | green | `[unclear]`, no legal `PLAIN` | read as `GAPS`: a bypass for the owner (Rule collision, below)  |
    | green | `BLOCKER` missing a field     | read as `GAPS`                                                  |
    | green | `BLOCKER` beyond the method   | supersede the method (below), then one rework                   |
@@ -697,6 +697,13 @@ without a rotation.
    | —     | `STATUS: NO-COMMIT`           | another round with the diagnosis, not `blocked`                 |
    | —     | `STATUS: BLOCKED-PLAN`        | the deviation protocol below                                    |
    | —     | `STATUS: NEEDS-INPUT`         | answer from the plan; else decide conservatively and go on      |
+
+   **Unclear code** gets one rework per ticket. The first verdict with a `BLOCKER [unclear]` sends all its unclear
+   findings into that rework, beside the other blockers; write the path of the rework brief into the ticket's
+   `unclear_rework` together with the decision. After that rework, also one that ended `NO-COMMIT`, and after round
+   3, unclear code blocks nothing and goes into no rework brief: a finding still open, a new one, one that the
+   repair caused, one whose dispute was rejected. What the last verdict still holds goes into `notes` and the
+   report with its `WHERE` and `PLAIN`, and the ticket is accepted when nothing else blocks.
 
    **Beyond the method** — the finding closes only by an approach the ticket did not prescribe, or it is
    the previous round's finding one level down (the same root cause, a different path), or it is the second
@@ -714,16 +721,17 @@ without a rotation.
 
    A gap never costs a round and never reaches `blocked`: the shipped behaviour is right and only its gate is
    missing. Take a gap into a round only when you decide it is worth one, and say so in `progress`.
-7. **Rework** — findings verbatim into the next brief, `rounds` grows, the round has its own brief and
-   report path. The brief names the findings, the guarantee and the seams, and nothing on how to fix: the
-   way to close a finding is the executor's, and a fix you design is a method nobody evaluated. An
-   architecture finding goes with its `SUGGESTED STRUCTURE` verbatim, an unclear-code finding with its
+7. **Rework** — findings verbatim into the next brief (unclear code into one brief only, step 6), `rounds` grows,
+   the round has its own brief and report path. The brief names the findings, the guarantee and the seams, and
+   nothing on how to fix: the way to close a finding is the executor's, and a fix you design is a method nobody
+   evaluated. An architecture finding goes with its `SUGGESTED STRUCTURE` verbatim, an unclear-code finding with its
    `PLAIN`: it is the evaluator's diagnosis, and the executor may remove the smell another way. The
    executor answers each `BLOCKER` with `FIX` — a separate commit pushed to the same PR —
    or `DISPUTE` with one of the proofs that the rework block names. It can run the commands cheaply, but it is
-   the author, so it does not decide: the next round's evaluator reruns both sides and rules. An upheld dispute turns the finding into a `GAP`; a rejected one is final — that
-   finding is fixed in the next round, never argued twice. A red gate is never disputed. A round of
-   disputes only is `DONE` with no new commit; its disputes go verbatim into the re-probe brief.
+   the author, so it does not decide: the next round's evaluator reruns both sides and rules. An upheld dispute
+   turns the finding into a `GAP`; a rejected one is final: the finding stands and is never argued twice.
+   A red gate is never disputed. A round of disputes only is `DONE` with no new commit; its disputes go verbatim
+   into the re-probe brief.
    Rounds 1–2 reuse the proven executor terminal — the ticket's `terminal` in `state.json`, or the
    `terminal` field of `orca orchestration worker-show --dispatch <previous dispatch> --json`:
    `worker-start --spec-file <rework brief path> --task-title "<nn> r<round>" --terminal <handle>
@@ -735,8 +743,7 @@ without a rotation.
    worker with the handoff block, as round 3 does. Round 3 is a **fresh** worker with the full brief plus
    the handoff block, and the old one is released. Findings that
    repeat the previous round's in substance are "beyond the method" (transition table), not a fourth try of
-   the same. Otherwise `blocked` after round 3; rework blocks only on a red gate or an unfixed `BLOCKER` that is
-   not `[unclear]`.
+   the same. Otherwise `blocked` after round 3, on a red gate or an unfixed `BLOCKER`.
 8. **Accept** — with the PR's CI green when it has one (step 4): `gh pr ready <n>`. Every commit of the PR lands on the base
    branch as it is: the repositories allow no squash and no merge commit. So fold the fix commits first, in
    the child worktree once its executor has reported: `git fetch origin <feature branch> &&
@@ -818,7 +825,7 @@ Record each finished step in `final` of `state.json`.
    - a change that the gate proves completely (an unused export, a format fix) — no review.
    Name the chosen axes and the reason in one line of the report to the owner. Three full reviews of a small
    repair cost runs and find nothing (the owner stopped such a pass). A blocker on the second pass ends the
-   run as blocked; unclear code goes into the report.
+   run as blocked; unclear code that this pass finds goes into the report.
    In light mode the review runs once and the repair is not reviewed again (Light mode, below). A review
    that the owner orders per ticket on top of the evaluator runs on the ticket's first round only: a later
    round is the evaluator's re-probe.
@@ -896,7 +903,8 @@ the PR right after it, in the same turn. The owner judges the run on the PR's re
 - **the simplify pass** — `final.simplify` in one line; when it ran, from its last scan report, verbatim:
   `NEEDS THE OWNER`, and `REMOVED TESTS` of a pass that is done. A dropped one removed no test from the feature: give
   its table as more proposals instead;
-- gaps carried, out-of-scope findings, the manual tail (deploys, stand checks) the rules call non-automatable.
+- gaps carried, unclear code that no repair closed, with its `WHERE` and `PLAIN`, out-of-scope findings, the manual
+  tail (deploys, stand checks) the rules call non-automatable.
 
 Then read [`references/pr-body.md`](references/pr-body.md) — it lists the sections of the body and the
 form of an item — then `gh pr create --base <default branch> --head <feature branch>` with a one-line
@@ -1032,9 +1040,10 @@ rule. You decide without the owner, and the owner learns it from the report, not
 Take the option whose code keeps what the rule protects. Green lint does not prove that: a list of zero or one
 item that a processor maps over is the `if` its lint forbids. Settle a collision before the rework or repair
 brief, so that the worker gets one answer and not two rules that fight. A recorded bypass closes no unclear-code
-finding: while the rules permit a plain form, here or in another module, the worker writes it, and the record then
-gets that form with `bypass: false`. Only when the finding or an upheld dispute shows that they forbid every plain
-form does it go to the owner, with `bypass: true`, and no worker gets it again. Record
+finding: while the rules permit a plain form, here or in another module, the worker writes it in the rework or
+repair that unclear code gets, and the record then gets that form with `bypass: false`. When the finding or an upheld
+dispute shows that they forbid every plain form, it goes to the owner with `bypass: true`, and no worker gets it
+again. Record
 each collision under `deviations` with `kind: rule` (`references/state.md`) in the same step as the decision, whoever found it: a `BLOCKED-PLAN`, a line
 of an executor's report, an evaluator, a review, or you while planning. `bypass: true` marks a decision whose
 code still does the forbidden thing in another form. A decision repeated in the next ticket is added to
