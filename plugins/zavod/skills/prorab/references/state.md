@@ -17,8 +17,9 @@ watchdog.task       the task id of the background `sleep` that is the reserve ti
 ```
 
 Roles: `exec`, `eval`, `repair`, `review`, `deviation`. Files are never overwritten between rounds: `-r1`
-next to `-r3` is the history of a ticket, and the handoff block of a fresh worker is quoted from it. One
-exception: the sessions of one evaluator round share its report draft and an append-only
+next to `-r3` is the history of a ticket, and the handoff block of a fresh worker is quoted from it. Two
+exceptions. A repaired proof of the simplify pass keeps its name, with the old file beside it
+(`references/simplify.md`, step 5). The sessions of one evaluator round share its report draft and an append-only
 `<ticket id>-eval-r<round>.progress.md`. Before a new session starts, copy the draft, when one exists,
 to `<ticket id>-eval-r<round>.<stopped dispatch id>.md`. The shared file is a draft until the current
 Dispatch reports it and it passes the report check.
@@ -44,6 +45,7 @@ Dispatch reports it and it passes the report check.
              "repairs": 0, "completeness": "pending|done", "summary": "pending|done",
              "artifacts": ["<sha8>: <per bin, the last stdout line, or the last stderr line when stdout is empty>"] },
   "owner": ["<ISO 8601> — <an instruction the owner gave in the coordinator chat, word for word>"],
+  "settled_names": ["<the name as the code writes it, with its class or type> — <the `owner` line, spec section or brief that settles it>"],
   "lessons": ["<what failed once in this run, and what works instead>"],
   "open": ["<a message to the owner that has no answer yet>"],
   "rotations": 0,
@@ -115,6 +117,10 @@ thing happens, not when the session ends:
   `simplify` at `<ticket id>: running` goes on as that ticket (`references/simplify.md`).
 - `owner` — every instruction the owner gave in the coordinator chat during the run: a changed priority, a
   ticket to skip, a rule for this run. It binds every later session as it bound the one that heard it.
+- `settled_names` — each name that the owner chose, approved or kept, and each that took the place of one they
+  refused. The last word on a name wins. Initialisation takes them from the spec; later ones go in with their
+  `owner` line. A brief copies this list. Whoever gathers the names from a long history again for each brief
+  misses one, and the next worker renames or deletes it.
 - `lessons` — a fact about this run's Orca, repository or machine that cost a retry, with what works: a
   setup that outlasts the timeout, a command the installed Orca rejects, the `gh` account a push needs. A
   lesson copied from an earlier run's `state.json` starts with `carried:`.
@@ -125,8 +131,9 @@ thing happens, not when the session ends:
   `green_at` saves it one gate run; `next` is the action it starts with. The successor clears `handoff` and
   adds one to `rotations` as soon as it has taken the run, so a later `--resume` closes nothing.
 
-A state written before these fields existed lacks them: read `phase` from `batches` and `tickets`, the
-lists as empty, and `final.simplify` as `off` when a later step of the final gate has begun, else as `pending`.
+A state written before these fields existed lacks them: read `phase` from `batches` and `tickets`, build
+`settled_names` once from the spec, `owner` and the briefs, read the other lists as empty, and `final.simplify` as
+`off` when a later step of the final gate has begun, else as `pending`.
 
 A `method` deviation is the coordinator's own call (no confirmation, no proof workers): `round: 0` when made
 at initialisation, the round number when made on a "beyond the method" verdict. Conservative answers to

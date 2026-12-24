@@ -28,20 +28,26 @@ The pass is a ticket like any other, alone in its batch, with the scanner as its
    `[expensive full gate:]` lines stay under CRITERIA.
 3. **Start.** `--model opus --effort high`, not the `medium` of the other executors: no command can say that the
    search is finished, so the effort decides how far it goes. A scan that stopped before its first `STATUS: DONE`
-   goes on from this brief, not the handoff block, with these lines: "The commits on <child branch> and <report
-   path of the stopped scan> stand; reuse an open PR. Copy that report with its NEEDS THE OWNER, drop a row without
-   a commit, prove or revert a commit without a row, and go on from the next free number until the whole range is
-   read."
+   keeps its worktree, pushed or not, and a fresh worker goes on in it. Give its brief and report the next free
+   number, start it with `--spec-file`, because a retry sends the old brief, and put these lines above GOAL in place
+   of the handoff block: "An earlier scan stopped. Its commits on <child branch> stand; reuse an open PR. Start your
+   report <as a copy of <its report path> | from the commits, because it left none>, drop a row without a commit,
+   prove or revert a commit without a row, and go on from the next free row number until the whole range is read."
 4. **Evaluator.** `mandatory` depth. `Objective evidence` names the scan report, CRITERIA are those of the block,
-   and DEPTH of every round, a re-probe too, starts with: "First, outside the time limit, read and run both scripts
-   of each simplification on the branch. Then see each one fail, because a script that cannot fail proves nothing:
-   on a copy, `N-same.sh` with the break of `N-break.sh` in its new code, and `N-break.sh` without its break. Report
-   the four results under the row number. A script that is missing, does not run, cannot fail or proves less than
-   its row says is a BLOCKER with that run as REPRO."
-5. **Rework.** The handoff block loses its last sentence, and in FIX of both blocks this replaces the fixup:
-   "the simplification at fault leaves by `git revert` with a conventional title, the later ones that build on it
-   first; its corrected form, a missing test included, is a new simplification under a new number; a wrong title is
-   reworded by a rebase, with the new SHAs in rows and scripts; anything else is a commit without a row,".
+   and DEPTH of every round, a re-probe too, starts with: "Before the clock starts, read and run both scripts of each
+   simplification on the branch. Then see that each one can reject, because a script that cannot proves nothing. On a
+   copy, run `N-same.sh` with each break of `N-break.sh` in turn, made in the new code that the script unpacks, and
+   `N-break.sh` without its breaks. A script rejects when it exits nonzero because it found the difference, or a test
+   that stayed green. A crash, a failed setup or a pipe that `head` closed (exit 141) hides the answer: remove the
+   cause on the copy and run again. Report four results per row number, in a table of their own: both scripts as they
+   are, and both rejections with each break named. A script that is missing, does not run, cannot reject or proves
+   less than its row says is a BLOCKER with that run as REPRO."
+5. **Rework.** Both blocks get the line "Start the new report as a copy of <last scan report path>: the proposals for
+   the owner are nowhere else." The handoff block loses its last sentence, and in FIX of both this replaces the
+   fixup: "the simplification at fault leaves by `git revert` with a conventional title, the later ones that build on
+   it first; its corrected form, a missing test included, is a new simplification under a new number; a wrong proof of
+   a right simplification is repaired under the same number, with no commit and still `STATUS: DONE`, and each old
+   file stays beside it as `N-same.sh.r<r>`; a wrong title is reworded; anything else is a commit without a row,".
 6. **End.** When the batch is closed, record `final.simplify` = `<nn>: done, <n> landed, <m> for the owner`,
    counted in the last report.
    - `STATUS: DONE`, and `git diff --quiet <feature tip> HEAD` in the child exits 0: nothing lands. The ticket is
@@ -68,7 +74,10 @@ METHOD: read every file of that range, and the callers of what you change. Such 
   - two functions or two branches that do the same.
   Take them one at a time, each on top of the proven ones: one simplification, one `refactor` commit, so that one
   can leave without the others. Write its row into the report file and push the commit before you start the next
-  one: a stopped scan goes on from that file and the commits. A find for the owner goes in as soon as you see it.
+  one: a stopped scan goes on from that file and the commits. Put a proposal for the owner under NEEDS THE OWNER
+  there as soon as you see it, because no commit holds it.
+GIT, beside what RULES allow: `git revert` takes a simplification back. A rebase may reword a wrong title: put the
+  new SHAs into rows and scripts, and push with `--force-with-lease`.
 SEAMS (the evaluator gets this block word for word and probes both edges of each seam):
   - order: passes a moved read that gives the same value; refuses one that gives another value on the other side
     of an effect (a start time taken after the status write instead of before it);
@@ -78,14 +87,15 @@ SEAMS (the evaluator gets this block word for word and probes both edges of each
   - tests: passes a test rewritten for the new form that goes red on the break it caught before; refuses a
     removed test whose break turns nothing red now.
 
-PROOF — push a commit only with all four, because no criterion of the spec goes red when a behaviour is lost:
+PROOF — push a simplification only with all four, because every criterion of the spec can stay green when a
+  behaviour is lost:
   1. SAME: one probe runs the code before and after the commit on the same input, over each state that reaches the
      changed lines, and gets equal results (for the job above: 12 kinds of jobs on a real Redis).
   2. BREAK: with the new code broken on purpose at the changed place (the write dropped, the condition
      inverted), a green test of the repository fails on its assertion. When none does, add that test to the
      commit. For a removed test, take the break that it caught.
   3. GATE: <gate scoped> is green.
-  4. ROW: the report file holds its row.
+  4. ROW: the report file holds its row with the SHA of the commit.
   N is the row's number. SAME is `<run dir>/reports/<nn>-proofs/N-same.sh` and BREAK is `N-break.sh` beside
   it: each works on copies outside the worktree (`git archive` of the row's commit and its parent) and exits 0
   only when its proof holds.

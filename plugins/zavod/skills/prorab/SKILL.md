@@ -293,8 +293,7 @@ finds the run.
 audit what was changed and why. Nothing deletes it — not Cleanup, not a rerun, not you. A new run whose
 directory already holds another run's `state.json` (a different `run_id`) takes `<feature branch>-2`, `-3`, …
 instead of writing over it. Files inside are never overwritten either: every retry, round and receipt gets
-its own name. The one exception is an evaluator round's report draft and progress file
-(`references/state.md`).
+its own name, with the two exceptions of `references/state.md`.
 
 **Reports are files.** Every worker writes its report to the path you built and pasted into its brief:
 `reports/<ticket id>-<role>-r<round>.md`, first line `STATUS: …`, last line `=== END ===`, and names it in
@@ -355,9 +354,9 @@ one line in `lessons`, and the run goes on.
    `open` before the first action: they bind you as they bound the session before you.
 5. Debris: `orca worktree list --json` children of the feature worktree against `state.json`. A chunk whose
    PR is merged, or whose ticket is `passed` or `blocked` — its worktree stays until Cleanup, as the ticket's
-   card or its evidence. A chunk with a live dispatch — keep waiting on it. Any other chunk — its worktree is not
-   work in progress: if its pushed branch has commits, the next round is a fresh worker with the handoff block
-   (a simplify scan with no `DONE` yet: as `references/simplify.md` says);
+   card or its evidence. A chunk with a live dispatch — keep waiting on it. A simplify scan with no `DONE` yet —
+   keep its worktree and go on by `references/simplify.md`, step 3. Any other chunk — its worktree is not
+   work in progress: if its pushed branch has commits, the next round is a fresh worker with the handoff block;
    otherwise `orca worktree rm --worktree id:<wt> --run-hooks --force --json` (a refusing archive hook is waived only
    with `--allow-failed-archive-hook` and only when the diff is not worth keeping; `--force` does not waive
    it), confirmed by `git -C <hub> worktree list`, and the ticket restarts.
@@ -388,8 +387,8 @@ Between batches, and only there: a `STOP` file in the run directory — write th
 an Orca message with subject `STOP` in the coordinator inbox does the same. Then count this session's
 compactions and rotate when the count says so (The coordinator's context, below). Inside a batch nothing is
 checked: a rotation there strands every worker. Each instruction the owner gives in your chat goes into
-`owner` of `state.json` when it is given, and each fact that cost a retry into `lessons`: a session can end
-without a rotation.
+`owner` of `state.json` when it is given, a name that it settles into `settled_names` too, and each fact that cost
+a retry into `lessons`: a session can end without a rotation.
 
 1. **Assemble the batch** and record `feature_tip` (the branch SHA every member branches from). Write each
    member's brief and create its task (Initialisation, step 4) — only for a member with no `task_id`. A
@@ -406,12 +405,12 @@ without a rotation.
    orca orchestration worker-start --task <task id> --worktree new-child \
      --name <feature branch>-<nn>-<slug> --base-branch <feature branch> \
      --display-name "PR <k>/<N>: <ticket title>" --comment "r1 · executor" \
-     --setup run --agent claude --model <sonnet|opus> --effort medium --timeout-ms 1800000 --json
+     --setup run --agent claude --model <sonnet|opus> --effort <effort> --timeout-ms 1800000 --json
    ```
 
-   Effort is `medium` for both models, as for every role in this skill except the evaluator at `mandatory`
-   depth, which runs at `high`; elsewhere `high` only when a flag names it (owner's choice: `high` burns
-   tokens). Orca takes no `--model` or `--effort` with `--terminal`, so a rework
+   Effort is `medium` for both models, as for every role in this skill except two: the evaluator at `mandatory`
+   depth and the simplify scanner run at `high`. Elsewhere `high` only when a flag names it (owner's choice: `high`
+   burns tokens). Orca takes no `--model` or `--effort` with `--terminal`, so a rework
    round in the same terminal keeps the first launch's effort: r1 decides it for every round. A fresh worker
    for a later round gets the same pair again.
 
@@ -445,7 +444,7 @@ without a rotation.
    issue moves on its board (The board, above). The brief is
    the executor template in
    [`references/briefs.md`](references/briefs.md): its worktree is the child, its branch is the child's, it
-   pushes and opens a **draft PR into the feature branch** on `DONE`, and it never learns a sibling exists.
+   opens a **draft PR into the feature branch** on `DONE`, and it never learns a sibling exists.
 3. **Wait — end the turn.** When the last member has started, and again after every wake you have
    finished handling while a dispatch is still live, arm the watchdog and end the turn with one status
    line. Orca wakes you when a worker reports, asks or stops:
@@ -504,7 +503,8 @@ without a rotation.
      worker_done with the report in its format"`). A second stop of the same dispatch is "did not make
      it": `worker-stop --dispatch <id> --json`. `exited` or `lost`: the worker is gone. In both cases its
      assignment restarts with a fresh worker on its own brief and placement, by the retry form of the
-     guide's recovery reference; an executor also gets the handoff block, and a Codex evaluator goes to
+     guide's recovery reference; an executor also gets the handoff block (a simplify scan with no `DONE` yet
+     goes on by `references/simplify.md`, step 3, instead), and a Codex evaluator goes to
      the manual brief (Filter stop, step 3). A worker of no ticket records the stop under its batch or
      final review axis.
    - **Filter stop** — an `escalation` from `eval.dispatch_id`, a Codex evaluator, with
@@ -660,7 +660,8 @@ without a rotation.
    judged again on the full repaired head, and the repair delta (the head the previous round judged
    ..`HEAD`) is checked for new ones, and the brief's `MUTATION` mode runs again on the repaired head. Nothing
    else: rows that were green stay green by construction, and
-   a second full table costs a round's worth of wall clock to confirm what the first one said. The
+   a second full table costs a round's worth of wall clock to confirm what the first one said. Only the simplify
+   pass runs the scripts of every row again (`references/simplify.md`, step 4), because its rows share helpers. The
    architecture pass stays because a repair can close one cycle and open another import against the rules. After it,
    `git status --porcelain` in the child must be empty.
 
@@ -677,12 +678,12 @@ without a rotation.
 6. **Transition.** An evaluator's report goes into the table only after the report check: every item its
    brief requires at its depth has a result or an `unchecked:` line. At complete or bounded depth these are
    the criteria rows and the seams; at re-probe depth, each previous finding and each dispute. At every
-   depth, the architecture result, the result of the brief's `MUTATION` mode and, in the simplify pass, the results
-   of both scripts of each row, where `unchecked:` counts as missing. After a new session of
+   depth, the architecture result, the result of the brief's `MUTATION` mode and, in the simplify pass, the four
+   results of each row (`references/simplify.md`, step 4), where `unchecked:` counts as missing. After a new session of
    the round, each finding of the saved drafts is in the report or has a ruling. Missing items take the
    one follow-up of Reports are files, and its answer is checked the same way. Items still missing go to
    `untested`. A `PASS` with missing items counts as `GAPS`, but a previous `BLOCKER` with no ruling stays one, and a row
-   still without both results is a `BLOCKER` under any verdict, without other proof: its simplification is reverted.
+   still without its four results is a `BLOCKER` under any verdict, without other proof: its simplification is reverted.
 
    | gate  | verdict                       | action                                                          |
    | ----- | ----------------------------- | --------------------------------------------------------------- |
@@ -728,10 +729,11 @@ without a rotation.
    nothing on how to fix: the way to close a finding is the executor's, and a fix you design is a method nobody
    evaluated. An architecture finding goes with its `SUGGESTED STRUCTURE` verbatim, an unclear-code finding with its
    `PLAIN`: it is the evaluator's diagnosis, and the executor may remove the smell another way. The
-   executor answers each `BLOCKER` with `FIX` — a separate commit pushed to the same PR —
-   or `DISPUTE` with one of the proofs that the rework block names. It can run the commands cheaply, but it is
-   the author, so it does not decide: the next round's evaluator reruns both sides and rules. An upheld dispute
-   turns the finding into a `GAP`; a rejected one is final: the finding stands and is never argued twice.
+   executor answers each `BLOCKER` with `FIX` — a separate commit pushed to the same PR (in the simplify pass:
+   `references/simplify.md`, step 5) — or `DISPUTE` with one of the proofs that the rework block names. It can run
+   the commands cheaply, but it is the author, so it does not decide: the next round's evaluator reruns both sides
+   and rules. An upheld dispute turns the finding into a `GAP`; a rejected one is final: the finding stands and is
+   never argued twice.
    A red gate is never disputed. A round of disputes only is `DONE` with no new commit; its disputes go verbatim
    into the re-probe brief.
    Rounds 1–2 reuse the proven executor terminal — the ticket's `terminal` in `state.json`, or the
