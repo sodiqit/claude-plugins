@@ -354,9 +354,9 @@ one line in `lessons`, and the run goes on.
    `open` before the first action: they bind you as they bound the session before you.
 5. Debris: `orca worktree list --json` children of the feature worktree against `state.json`. A chunk whose
    PR is merged, or whose ticket is `passed` or `blocked` — its worktree stays until Cleanup, as the ticket's
-   card or its evidence. A chunk with a live dispatch — keep waiting on it. A simplify scan with no `DONE` yet —
-   keep its worktree and go on by `references/simplify.md`, step 3. Any other chunk — its worktree is not
-   work in progress: if its pushed branch has commits, the next round is a fresh worker with the handoff block;
+   card or its evidence. A chunk with a live dispatch — keep waiting on it. A simplify scan with no `DONE` in
+   any of its reports — keep its worktree and go on by `references/simplify.md`, step 3. Any other chunk — its
+   worktree is not work in progress: if its pushed branch has commits, the next round is a fresh worker with the handoff block;
    otherwise `orca worktree rm --worktree id:<wt> --run-hooks --force --json` (a refusing archive hook is waived only
    with `--allow-failed-archive-hook` and only when the diff is not worth keeping; `--force` does not waive
    it), confirmed by `git -C <hub> worktree list`, and the ticket restarts.

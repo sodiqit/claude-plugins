@@ -28,11 +28,13 @@ The pass is a ticket like any other, alone in its batch, with the scanner as its
    `[expensive full gate:]` lines stay under CRITERIA.
 3. **Start.** `--model opus --effort high`, not the `medium` of the other executors: no command can say that the
    search is finished, so the effort decides how far it goes. A scan that stopped before its first `STATUS: DONE`
-   keeps its worktree, pushed or not, and a fresh worker goes on in it. Give its brief and report the next free
-   number, start it with `--spec-file`, because a retry sends the old brief, and put these lines above GOAL in place
-   of the handoff block: "An earlier scan stopped. Its commits on <child branch> stand; reuse an open PR. Start your
-   report <as a copy of <its report path> | from the commits, because it left none>, drop a row without a commit,
-   prove or revert a commit without a row, and go on from the next free row number until the whole range is read."
+   keeps its worktree, pushed or not, and a fresh worker goes on in it. Keep round 1 until the first `DONE`. Give
+   each restart's brief and report the next free suffix after `-r1` (`-s2`, `-s3`, …). Use the completed brief and
+   report for round 1, and run the complete evaluation if anything lands. Start the worker with `--spec-file`,
+   because a retry sends the old brief, and put these lines above GOAL in place of the handoff block: "An earlier
+   scan stopped. Its commits on <child branch> stand; reuse an open PR. Start your report <as a copy of <its report
+   path> | from the commits, because it left none>, drop a row without a commit, prove or revert a commit without a
+   row, and go on from the next free row number until the whole range is read."
 4. **Evaluator.** `mandatory` depth. `Objective evidence` names the scan report, CRITERIA are those of the block,
    and DEPTH of every round, a re-probe too, starts with: "Before the clock starts, read and run both scripts of each
    simplification on the branch. Then see that each one can reject, because a script that cannot proves nothing. On a
@@ -46,8 +48,9 @@ The pass is a ticket like any other, alone in its batch, with the scanner as its
    the owner are nowhere else." The handoff block loses its last sentence, and in FIX of both this replaces the
    fixup: "the simplification at fault leaves by `git revert` with a conventional title, the later ones that build on
    it first; its corrected form, a missing test included, is a new simplification under a new number; a wrong proof of
-   a right simplification is repaired under the same number, with no commit and still `STATUS: DONE`, and each old
-   file stays beside it as `N-same.sh.r<r>`; a wrong title is reworded; anything else is a commit without a row,".
+   a right simplification is repaired under the same number, with no commit and still `STATUS: DONE`: before editing
+   each proof file, save a copy with `.r<r>` appended to its own filename; a wrong title is reworded; anything else
+   is a commit without a row,".
 6. **End.** When the batch is closed, record `final.simplify` = `<nn>: done, <n> landed, <m> for the owner`,
    counted in the last report.
    - `STATUS: DONE`, and `git diff --quiet <feature tip> HEAD` in the child exits 0: nothing lands. The ticket is

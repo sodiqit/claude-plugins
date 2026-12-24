@@ -7,8 +7,8 @@ initialisation and is the one thing a fresh coordinator needs to find everything
 
 ```
 state.json          the run contract (below)
-briefs/             <ticket id>-<role>-r<round>.md — what was actually asked, written before the worker starts
-reports/            <ticket id>-<role>-r<round>.md, <ticket id>-proofs/ of the simplify pass, batch-<id>-review-r1-<axis>.md, final-review-r<n>-<axis>.md, final-summary.md — STATUS first line, === END === last line
+briefs/             <ticket id>-<role>-r<round>[-s<n>].md — what was actually asked, written before the worker starts
+reports/            <ticket id>-<role>-r<round>[-s<n>].md, <ticket id>-proofs/ of the simplify pass, batch-<id>-review-r1-<axis>.md, final-review-r<n>-<axis>.md, final-summary.md — STATUS first line, === END === last line
 artifacts/<sha8>/   one folder per head of the feature PR, built from scratch: run-overview.json, visual-diff.json, img/, the check pages, summary.md and visual-diff.md of its workers; *.publish.json, the coordinator's copies with pr, commit and CI rows
 tickets/            synthesized tickets only (spec items no ticket covered, the simplify pass); the real tickets stay where they are
 STOP                its existence stops the run between batches; the content is not read
@@ -17,9 +17,11 @@ watchdog.task       the task id of the background `sleep` that is the reserve ti
 ```
 
 Roles: `exec`, `eval`, `repair`, `review`, `deviation`. Files are never overwritten between rounds: `-r1`
-next to `-r3` is the history of a ticket, and the handoff block of a fresh worker is quoted from it. Two
-exceptions. A repaired proof of the simplify pass keeps its name, with the old file beside it
-(`references/simplify.md`, step 5). The sessions of one evaluator round share its report draft and an append-only
+next to `-r3` is the history of a ticket, and the handoff block of a fresh worker is quoted from it. `-s2` and up
+are restarts inside a round, and the highest is in force: the manual brief of a new evaluator session, the brief
+and the report of a simplify scan that goes on after a stop. Two exceptions. A repaired proof of the simplify
+pass keeps its name, with the old file beside it (`references/simplify.md`, step 5). The sessions of one
+evaluator round share its report draft and an append-only
 `<ticket id>-eval-r<round>.progress.md`. Before a new session starts, copy the draft, when one exists,
 to `<ticket id>-eval-r<round>.<stopped dispatch id>.md`. The shared file is a draft until the current
 Dispatch reports it and it passes the report check.
@@ -117,8 +119,8 @@ thing happens, not when the session ends:
   `simplify` at `<ticket id>: running` goes on as that ticket (`references/simplify.md`).
 - `owner` — every instruction the owner gave in the coordinator chat during the run: a changed priority, a
   ticket to skip, a rule for this run. It binds every later session as it bound the one that heard it.
-- `settled_names` — each name that the owner chose, approved or kept, and each that took the place of one they
-  refused. The last word on a name wins. Initialisation takes them from the spec; later ones go in with their
+- `settled_names` — each name the owner chose, approved or kept. When the owner rejects a name, remove it. Include
+  its replacement when the owner approves it. Initialisation takes them from the spec; later ones go in with their
   `owner` line. A brief copies this list. Whoever gathers the names from a long history again for each brief
   misses one, and the next worker renames or deletes it.
 - `lessons` — a fact about this run's Orca, repository or machine that cost a retry, with what works: a
