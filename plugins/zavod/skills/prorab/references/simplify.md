@@ -32,9 +32,9 @@ The pass is a ticket like any other, alone in its batch, with the scanner as its
    each restart's brief and report the next free suffix after `-r1` (`-s2`, `-s3`, …). Use the completed brief and
    report for round 1, and run the complete evaluation if anything lands. Start the worker with `--spec-file`,
    because a retry sends the old brief, and put these lines above GOAL in place of the handoff block: "An earlier
-   scan stopped. Its commits on <child branch> stand; reuse an open PR. Start your report <as a copy of <its report
-   path> | from the commits, because it left none>, drop a row without a commit, prove or revert a commit without a
-   row, and go on from the next free row number until the whole range is read."
+   scan stopped. Its commits on <child branch> stand; reuse an open PR. Start your report <as a copy of <path of the
+   newest report of round 1> | from the commits, because no scan left one>, drop a row without a commit, prove or
+   revert a commit without a row, and go on from the next free row number until the whole range is read."
 4. **Evaluator.** `mandatory` depth. `Objective evidence` names the scan report, CRITERIA are those of the block,
    and DEPTH of every round, a re-probe too, starts with: "Before the clock starts, read and run both scripts of each
    simplification on the branch. Then see that each one can reject, because a script that cannot proves nothing. On a
