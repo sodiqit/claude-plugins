@@ -43,7 +43,7 @@ in place of the child's, "based on" the base branch, and a PR with `--base <base
 ```
 WHERE YOU WORK:
   worktree: <child worktree absolute path>, branch <child branch>, based on <feature branch>.
-  Every path you Read/Edit/Write starts with that worktree path. Every Bash command carries its own
+  Every repository path you Read/Edit/Write starts with that worktree path. Every Bash command carries its own
   `cd <worktree> && …`; git is `git -C <worktree> …`.
   First: `git -C <worktree> rev-parse --abbrev-ref HEAD`. Not <child branch> — stop and report a diagnosis.
   You are the only writer in this worktree. Do the work yourself: subagents only for read-only recon, and
@@ -94,7 +94,7 @@ RULES:
     Before your first commit, load the `technical-writing` skill with the Skill tool (in Codex, invoke
     `$technical-writing`) and follow its rules for the commit and PR titles.
 
-[stryker:] CHECK BEFORE HAND-IN — after the criteria are green and committed, before the report:
+[stryker:] CHECK BEFORE HAND-IN — after the criteria are green and committed, before you finish the report:
   1. Run `cd <worktree> && <the command>` once. The result is the line that starts with `mutation:`.
   2. Sort each survivor into one bucket:
      hides a bug — under this mutant a consumer (a caller, a user, a stored row) on real production inputs
@@ -121,7 +121,7 @@ DONE:
   2. Open a draft PR into the feature branch:
      `<gh prefix> gh pr create --draft --base <feature branch> --head <child branch> --title "<one conventional line>" --body "<the ticket's issue; for a ticket that is a local file, its goal in one sentence>"`
      No AI attribution in commits or the PR.
-  3. Write the report (below), then `worker_done --outcome succeeded --report-path <report path>`.
+  3. Finish the report (below), then `worker_done --outcome succeeded --report-path <report path>`.
      Report right after the push: a CI of the PR, when it has one, is the coordinator's to watch.
 
 IF THE PLAN IS MECHANICALLY WRONG (the command does not exist, the criterion is unreachable by the design
@@ -204,7 +204,7 @@ A red gate is never disputed, and neither is a finding marked REJECTED.
 [stryker:] After the FIX commits, before the push, run the CHECK BEFORE HAND-IN of <round-1 brief path>
   again, with <mutation file path r+1>. A round of disputes only skips it.
 Push, rerun the check commands, and
-write a new report to <report path r+1>: one FIX or DISPUTE line per finding, STATUS first line,
+finish the new report at <report path r+1>: one FIX or DISPUTE line per finding, STATUS first line,
 === END === last. A round of disputes only is STATUS: DONE with no new commit. Do not weaken a test to make
 it green.
 ```
@@ -227,8 +227,8 @@ side. This is the one time you may run `git merge`.
 ## Unclear code — one block for the executor, the evaluator and the standards review
 
 `<the UNCLEAR CODE block>` in a template is this text, word for word. The coordinator fills its slot from
-`owner`, the decisions of the spec, and the `kind: rule` records of `state.json` with `bypass: false`: a bypass
-still needs its repair, so a review raises it again. A name is confirmed when the owner chose the name itself.
+`state.json`: every entry of `settled_names`, and the `kind: rule` records with `bypass: false`. A bypass still
+needs its repair, so a review raises it again.
 
 ```
 UNCLEAR CODE — the result: a reader who knows the domain and not this change understands each new name where the
@@ -338,10 +338,10 @@ CRITERIA (your first rows — one probe each):
 
 DEPTH: <complete pass | bounded: criteria rows first, 8 probes and 10 minutes in all, report of 30 lines
   plus the proofs | re-probe of round <r-1>: its findings, the executor's disputes, and the
-  architecture check of the repair delta <head judged in round r-1>..HEAD; nothing else>
-TIME LIMIT: 15 minutes from `date` for a complete pass, 10 for bounded or re-probe. The gates and the
-  mutation tool run do not count; probes, hand mutants and reading do. At the limit stop: each row not
-  done goes under "unchecked:", and the report holds what you proved so far.
+  architecture check of the repair delta <head judged in round r-1>..HEAD; no other probes>
+TIME LIMIT: 15 minutes from `date` for a complete pass, 10 for bounded or re-probe. The gates, the mutation
+  tool run and what DEPTH puts before the clock do not count; probes, hand mutants and reading do. At the
+  limit stop: each row not done goes under "unchecked:", and the report holds what you proved so far.
 
 METHOD — one pass at the depth above, not a first finding and not an open-ended hunt:
   1. `date` at the start. Each criterion row first: the one violation within the threat a reviewer would
