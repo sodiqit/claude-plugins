@@ -55,7 +55,7 @@ particular repository.
   `rejected_findings`; a resumed or rotated session takes it from there. Default: none, and no brief
   carries the line.
 - `--brain <agent>[:<model>][:<effort>]` — the coordinator itself: the Stage 2 session and every successor
-  after a rotation ([Brain launch](#brain-launch)). Default: `claude:latest`.
+  after a rotation. Default: `claude:latest`, at the effort the role states ([Brain launch](#brain-launch)).
 - `--resume` — continue a run from its recorded state; the second stage below always carries it.
 
 **An agent value** (`--evaluator`, `--reviewer`, `--brain`, and the profile's `evaluator` and `reviewer`
@@ -82,18 +82,21 @@ needs that `models` does not hold yet, an older state included; one already in `
 again. A model id the owner names in the call, or an explicit id in an older profile, is passed as written
 and not resolved. `orca agent models` failing, or a model part that does not resolve — no default in the
 catalog, no model of that family, no such alias — is reported, and nothing starts. The effort is the one the
-value names, else the one its role states; with neither, no `--effort` is passed and the agent uses the
-model's default. What a worker really ran on is the receipt's `model` and `effort`, as for an executor.
+value names, else the one its role states; with neither, no `--effort` is passed and the agent's own
+settings decide. What a worker really ran on is the receipt's `model` and `effort`, as for an executor.
 Executors, repair, deviation and summary workers stay on Claude, on the aliases their steps name
 (`sonnet`, `opus`), which Orca takes as they are.
 
 ### Brain launch
 
 The brain is not an Orca worker: it is an agent CLI in a terminal. Its model is the actual id of its value
-(An agent value, above), and an effort the value does not name passes no flag. The launch command is:
+(An agent value, above). **The role's effort is `high`**: a value that names an effort keeps it, and every
+other brain, Claude or Codex, runs at `high`. Every launch passes the effort explicitly, the first
+coordinator and each successor alike, because without the flag the user's own settings for the model decide
+it. The launch command is:
 
-- `claude` — `claude --permission-mode bypassPermissions [--model <model>] [--effort <effort>] "<prompt>"`;
-- `codex` — `codex --dangerously-bypass-approvals-and-sandbox [--model <model>] [-c model_reasoning_effort="<effort>"] "<prompt>"`,
+- `claude` — `claude --permission-mode bypassPermissions [--model <model>] --effort <effort> "<prompt>"`;
+- `codex` — `codex --dangerously-bypass-approvals-and-sandbox [--model <model>] -c model_reasoning_effort="<effort>" "<prompt>"`,
   with `Read ${CLAUDE_SKILL_DIR}/SKILL.md and follow it. Its references and scripts are in that directory:
   set CLAUDE_SKILL_DIR='${CLAUDE_SKILL_DIR}' in every shell that runs one. Arguments:` in place of
   `/prorab` in the prompt, so Codex runs this installed copy and not one of its own.
@@ -136,16 +139,17 @@ follow it.
 2. Create the feature worktree with the coordinator inside it and stop:
 
    ```text
-   orca worktree create --name <feature branch> --no-parent --setup run --agent claude --model <id> \
+   orca worktree create --name <feature branch> --no-parent --setup run --agent claude --model <id> --effort high \
      --prompt "/prorab <spec> [--tickets …] [--parallel n] [--light] [--evaluator …] [--reviewer …] [--rejected-findings …] --resume" \
      --comment "prorab: planning" --json
    orca worktree set --worktree branch:<feature branch> --display-name "<spec title>" --json
    ```
 
    Without `--brain` the coordinator is `claude:latest`: `--model` above is the actual id of `latest` from
-   the Claude catalog. With `--brain`, the coordinator starts in a terminal of its own
-   ([Brain launch](#brain-launch)): `worktree create --agent` takes `--model` and `--effort`, but not the
-   permission flag of every brain launch or the Codex prompt that points at this installed skill:
+   the Claude catalog, and `--effort` is the role's ([Brain launch](#brain-launch)). With `--brain`, the
+   coordinator starts in a terminal of its own, by the launch command of that section: `worktree create
+   --agent` takes `--model` and `--effort`, but not the permission flag of every brain launch or the Codex
+   prompt that points at this installed skill:
 
    ```text
    orca worktree create --name <feature branch> --no-parent --setup run \
@@ -408,9 +412,9 @@ a retry into `lessons`: a session can end without a rotation.
      --setup run --agent claude --model <sonnet|opus> --effort <effort> --timeout-ms 1800000 --json
    ```
 
-   Effort is `medium` for both models, as for every role in this skill except two: the evaluator at `mandatory`
-   depth and the simplify scanner run at `high`. Elsewhere `high` only when a flag names it (owner's choice: `high`
-   burns tokens). Orca takes no `--model` or `--effort` with `--terminal`, so a rework
+   Effort is `medium` for both models, as for every role in this skill except three: the brain, the
+   evaluator at `mandatory` depth and the simplify scanner run at `high`. Elsewhere `high` only when a flag
+   names it (owner's choice: `high` burns tokens). Orca takes no `--model` or `--effort` with `--terminal`, so a rework
    round in the same terminal keeps the first launch's effort: r1 decides it for every round. A fresh worker
    for a later round gets the same pair again.
 
