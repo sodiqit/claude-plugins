@@ -88,7 +88,9 @@ actual id. Each takes the call's flag first, then the profile's slot (`evaluator
 default: `claude` for `evaluator` and `reviewer`, `claude:latest` for `brain`. `models` is the one line with
 actual ids: each unique `<agent>:<model part>` the run uses (`codex:astra`, `codex:latest`, `claude:sonnet`)
 mapped to the id the Orca catalog resolved it to. How a value becomes `worker-start` flags, or the
-coordinator's launch command for `brain`, is in `SKILL.md` (An agent value). A state written before a field
+coordinator's launch command for `brain`, is in `SKILL.md` (An agent value, Brain launch). A `brain`
+recorded without an effort, such as `claude:latest`, is launched at the effort Brain launch states; the
+recorded value is not rewritten. A state written before a field
 existed lacks it: an agent value reads as its profile slot, then its default; a missing `models`, or a model
 part it does not hold, is resolved by the session that resumes the run and added. A `--brain` in the call of
 a resumed session that differs from the recorded one replaces it from the next rotation on, resolved the
