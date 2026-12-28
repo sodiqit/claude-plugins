@@ -38,7 +38,8 @@ the head the worker builds for, `<run dir>/artifacts/<sha8 of that head>/` (`SKI
 ## Executor
 
 In a one-ticket spec (`"single": true`) fill the template with the feature worktree and the feature branch
-in place of the child's, "based on" the base branch, and a PR with `--base <base branch>`.
+in place of the child's, "based on" the base branch, and a PR with `--base <base branch>`. In a stack run
+`<feature branch>` here, in the evaluator's and in the conflict brief is the branch of the layer below ([`stack.md`](stack.md)).
 
 ```
 WHERE YOU WORK:
