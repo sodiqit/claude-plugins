@@ -15,7 +15,7 @@ any skill the repository's profile names for its review or a special audit; noth
 particular repository.
 
 ```text
-/prorab <spec> [--tickets <dir|issue>] [--parallel <n>] [--light]
+/prorab <spec> [--tickets <dir|issue>] [--parallel <n>] [--light] [--stack]
   [--evaluator <agent>[:<model>][:<effort>]] [--reviewer <agent>[:<model>][:<effort>]]
   [--rejected-findings <path>] [--brain <agent>[:<model>][:<effort>]] [--resume]
 ```
@@ -42,6 +42,9 @@ particular repository.
 - `--light` — no evaluators: each ticket is judged by the gate alone, each batch gets one code review
   against its own tickets, and the whole feature one against the spec at the end
   ([Light mode](#light-mode---light)). Default: the full mode.
+- `--stack` — stacked PRs: a ticket that passes is not merged, its PR stays open as a layer, and the next
+  ticket starts from it. The run ends with the open stack, and the feature PR waits for the owner's word
+  ([Stack mode](#stack-mode---stack)). Default: each ticket is merged into the feature branch.
 - `--evaluator <agent>[:<model>][:<effort>]` — which agent judges each ticket (step 5 of the chunk loop).
   Default: the profile's `evaluator` slot, else **claude**, with the model and the effort that the
   ticket's depth gives. Light mode starts no evaluator, so there the flag does nothing.
@@ -101,7 +104,7 @@ it. The launch command is:
   set CLAUDE_SKILL_DIR='${CLAUDE_SKILL_DIR}' in every shell that runs one. Arguments:` in place of
   `/prorab` in the prompt, so Codex runs this installed copy and not one of its own.
 
-`<prompt>` is the coordinator call: `/prorab <spec> [--tickets …] [--parallel n] [--light]
+`<prompt>` is the coordinator call: `/prorab <spec> [--tickets …] [--parallel n] [--light] [--stack]
 [--evaluator …] [--reviewer …] [--rejected-findings …] [--brain …] --resume`, the agent values as given,
 never an actual id. A coordinator that waits on
 a prompt nobody answers stops the run, so the permission flag is part of every launch.
@@ -135,12 +138,13 @@ follow it.
    resolve the agent values (`--evaluator`, `--reviewer`, `--brain`; An agent value, above): one that does
    not parse, or a model part that does not resolve in the catalog, is reported now, and nothing is created.
    The Stage 2 prompt carries the values as given; Stage 2 records the actual ids. So is a `--rejected-findings`
-   path that is not absolute or not a readable file.
+   path that is not absolute or not a readable file. With `--stack`, also run the tool check of
+   `references/stack.md`, Before the first ticket.
 2. Create the feature worktree with the coordinator inside it and stop:
 
    ```text
    orca worktree create --name <feature branch> --no-parent --setup run --agent claude --model <id> --effort high \
-     --prompt "/prorab <spec> [--tickets …] [--parallel n] [--light] [--evaluator …] [--reviewer …] [--rejected-findings …] --resume" \
+     --prompt "/prorab <spec> [--tickets …] [--parallel n] [--light] [--stack] [--evaluator …] [--reviewer …] [--rejected-findings …] --resume" \
      --comment "prorab: planning" --json
    orca worktree set --worktree branch:<feature branch> --display-name "<spec title>" --json
    ```
@@ -332,6 +336,8 @@ one line in `lessons`, and the run goes on.
 ## Start of every coordinator session
 
 1. `state.json` exists — read it; a recorded `feature_pr` that is `MERGED` sends you straight to Cleanup.
+   A `stack` that is not `null` — read `references/stack.md` before anything else: a ticket without a `merge_sha` is an
+   open layer.
    Missing: an Orca run whose objective is the spec title exists — rebuild
    the state from Orca and GitHub by `references/state.md`; no such run — this is the first session, go to
    Initialisation after the checks below. `git rev-parse --abbrev-ref HEAD` must equal the recorded feature branch; otherwise stop.
@@ -386,6 +392,9 @@ one line in `lessons`, and the run goes on.
    A spec that is a GitHub issue also moves on its board (The board, above).
 
 ## The chunk loop
+
+**A stack run** reads [`references/stack.md`](references/stack.md) first: it replaces the base branch of step 2, Accept,
+the integration gate and the repair worker below.
 
 Between batches, and only there: a `STOP` file in the run directory — write the state down and end the turn;
 an Orca message with subject `STOP` in the coordinator inbox does the same. Then count this session's
@@ -752,7 +761,8 @@ a retry into `lessons`: a session can end without a rotation.
    the handoff block, and the old one is released. Findings that
    repeat the previous round's in substance are "beyond the method" (transition table), not a fourth try of
    the same. Otherwise `blocked` after round 3, on a red gate or an unfixed `BLOCKER`.
-8. **Accept** — with the PR's CI green when it has one (step 4): `gh pr ready <n>`. Every commit of the PR lands on the base
+8. **Accept** (a stack run: `references/stack.md`, One ticket; nothing is merged) — with the PR's CI green when it has one
+   (step 4): `gh pr ready <n>`. Every commit of the PR lands on the base
    branch as it is: the repositories allow no squash and no merge commit. So fold the fix commits first, in
    the child worktree once its executor has reported: `git fetch origin <feature branch> &&
    GIT_SEQUENCE_EDITOR=: git rebase -i --autosquash origin/<feature branch> && git push --force-with-lease`.
@@ -785,7 +795,7 @@ a retry into `lessons`: a session can end without a rotation.
    reason, its worktree and PR stay as evidence, one escalation message to the user, and the next unblocked
    ticket is taken. No unblocked ticket left — stop with the report.
 
-**Integration gate** — after the batch's last merge, the gate in the feature worktree. Red — a repair worker
+**Integration gate** (none in a stack run) — after the batch's last merge, the gate in the feature worktree. Red — a repair worker
 **in the feature worktree** (`--worktree current`, the one place a worker writes there), briefed with every
 member's goal and the failure verbatim; rounds count on the batch, the third is `blocked` for the batch.
 Green — the batch is closed, its members' dependants open, and only then the next batch starts. In light
@@ -804,7 +814,8 @@ orca orchestration worker-start --spec-file <repair brief path> --task-title "<b
 ## The final gate
 
 The end of each step below is a rotation point (The coordinator's context): count the compactions there.
-Record each finished step in `final` of `state.json`.
+Record each finished step in `final` of `state.json`. A stack run takes these steps in the worktree of the top
+layer, and a repair goes to the layer that owns the code (`references/stack.md`, The final gate).
 
 1. **Simplify** — first, so that the full gate and the review judge the final code. A light run skips it
    (`final.simplify` = `off: light`), and so does a `single` run (`off: one ticket`). In every other run read
@@ -896,7 +907,19 @@ gate, the integration gate, the deviation protocol, completeness, delivery.
 - `--evaluator` is recorded and starts nothing: no worker of a light run takes its value.
 - `state.json` records `"mode": "light"`; a resumed or rotated session takes the mode from there.
 
+## Stack mode (`--stack`)
+
+The same run with the merges taken out: every ticket ends as an open PR on top of the previous one, so the owner
+reads each change alone and can ask for a repair in any of them before anything lands. Read
+[`references/stack.md`](references/stack.md) at Initialisation, before the plan of the batches: it holds the order of
+the tickets, Accept, the repair of a lower layer with the rebase of those above it, and the two steps of
+delivery. `state.json` records `stack`; a resumed or rotated session takes the mode from there. It combines with
+`--light`.
+
 ## Delivery
+
+**A stack run** delivers the open stack first and creates the feature PR only on the owner's word
+(`references/stack.md`, Delivery).
 
 A green final gate goes straight to the feature PR: post the report in the coordinator turn and create
 the PR right after it, in the same turn. The owner judges the run on the PR's review. The report:
@@ -1023,7 +1046,7 @@ feature PR is merged — in the coordinator terminal, or a `--resume` session fi
 Do not ask for confirmation and do not check in "just in case": the point of the run is that the owner left
 and will read the feature PR. Every decision taken in their place — a replaced method, an assumption, a gap
 accepted — is a line in that PR's body, so the review is where they comment. The feature PR is created
-the moment the final gate is green (Delivery). The one stop is a `blocked` ticket (one message, no waiting).
+the moment the final gate is green (Delivery; a stack run waits for the owner's word). The one stop is a `blocked` ticket (one message, no waiting).
 
 **Who judged.** Every message to the owner that names a ticket's state names who judged its last round:
 the gate alone, an evaluator (agent, model and depth) or a review (agent and model).
