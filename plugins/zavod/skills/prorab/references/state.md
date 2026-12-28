@@ -32,10 +32,10 @@ Dispatch reports it and it passes the report check.
 {
   "spec": "<path or URL>", "tickets_source": "<dir | issue url>",
   "feature_branch": "<name>", "feature_worktree": "<absolute path>", "feature_worktree_id": "<repoId>::<path>",
-  "base_branch": "main", "run_id": "<orca run id>", "single": false, "parallel": 2, "mode": "full|light", "evaluator": "<agent>[:<model>][:<effort>]", "reviewer": "<agent>[:<model>][:<effort>]", "brain": "<agent>[:<model>][:<effort>]",
+  "base_branch": "main", "run_id": "<orca run id>", "single": false, "stack": null, "parallel": 2, "mode": "full|light", "evaluator": "<agent>[:<model>][:<effort>]", "reviewer": "<agent>[:<model>][:<effort>]", "brain": "<agent>[:<model>][:<effort>]",
   "models": { "<agent>:<model part>": "<actual id>" }, "rejected_findings": "<absolute path | null>", "run_dir": "<absolute path>",
   "status": "running|blocked|delivered|merged", "started_at": "<ISO 8601>", "finished_at": null,
-  "phase": "batches|final-gate|delivery|cleanup",
+  "phase": "batches|final-gate|stack|delivery|cleanup",
   "repo": { "gate": "<command>", "full_gate": "<command or same>", "naming": "<rule>", "commit": "<rule>",
             "review": "<workflow or null>", "mutation": "stryker <command> | manual", "gh_account": "<login or null>",
             "artifacts": { "kit": "<absolute pm-kit path>", "data": "<absolute path or null>" } | null, "customs": ["…"],
@@ -65,7 +65,7 @@ Dispatch reports it and it passes the report check.
       "criteria": [ { "text": "…", "cmd": "<scoped command, short output>", "status": "failing|passed|superseded", "evidence": "" } ],
       "status": "failing|in_progress|objective_passed|passed|blocked", "rounds": 0, "unclear_rework": null,
       "task_id": "", "dispatch_id": "", "terminal": "", "worktree_id": "", "worktree": "", "branch": "",
-      "pr": null, "merge_sha": "", "batch": 0, "notes": [],
+      "pr": null, "head": "", "merge_sha": "", "batch": 0, "notes": [],
       "eval": { "task_id": "", "dispatch_id": "", "launch": "--agent codex --model <id> --effort <level>",
                 "session": 1, "filter_stops": 0, "next_check": "<ISO 8601>",
                 "files": "<report and progress file: size and mtime at the last check>" } }
@@ -97,6 +97,9 @@ a resumed session that differs from the recorded one replaces it from the next r
 same way.
 `rejected_findings` is the `--rejected-findings` path as given, `null` without the flag; a state that lacks
 the field reads as `null`. A path in the call of a resumed session replaces the recorded one.
+
+`stack`, a ticket's `head` and the phase `stack` belong to a stack run ([`stack.md`](stack.md), State). A state that
+lacks `stack` reads as `null`.
 
 `seams` is the text of the SEAMS block, the same in the executor and the evaluator briefs. `untested`
 collects every line that went into a `NO TEST REACHES THIS CODE` slot (`reason: no test`) and every range
